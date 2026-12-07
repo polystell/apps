@@ -45,7 +45,7 @@
 <script src="/core/polystell.js?v=5"></script>
 <script>
 'use strict';
-const APP_VERSION='0.2.3';const APP_BUILD='2026-12-07';
+const APP_VERSION='0.2.4';const APP_BUILD='2026-12-07';
 const {$,$$,esc,icon,toast,dialog}=PS;
 const CFG={
  spHost:'https://'+PS.cfg.siteHost,
@@ -113,19 +113,25 @@ const areasAtivas=()=>DB.areas.filter(a=>isTrue(a.ATIVO)&&canManage(a.CHAVE));
 const enc=encodeURIComponent;
 
 /* ---------------- carga ---------------- */
+/* 00_Acessos: mesma leitura do hub — a pessoa é a coluna PESSOA (usuário), não o Título.
+   Devolve Title = e-mail e PESSOA = nome para o restante do app. */
+async function loadAcessos(){let url=L(CFG.lists.acessos)+'/items?$select=Id,APP,ATIVO,PESSOA/EMail,PESSOA/Title&$expand=PESSOA&$top=2000',out=[];
+ while(url){const j=await api(url);out.push(...(j.value||[]));const n=j['odata.nextLink'];url=n?n.replace(CFG.base,''):null;}
+ return out.filter(r=>r.PESSOA&&r.PESSOA.EMail).map(r=>({Id:r.Id,_etag:r['odata.etag']||'',APP:String(r.APP||'').trim(),ATIVO:!!r.ATIVO,Title:String(r.PESSOA.EMail).toLowerCase(),PESSOA:r.PESSOA.Title||r.PESSOA.EMail}));}
+async function ensureUser(email){const j=await api('/_api/web/ensureuser',{method:'POST',body:{logonName:'i:0#.f|membership|'+email}});if(!j||j.Id==null)throw new Error('Pessoa não encontrada no SharePoint.');return j.Id;}
 async function loadAll(){
  const me=DB.me.email;let admin=false;const minhas=new Set();
- try{(await items(CFG.lists.acessos,'$filter='+enc('Title eq '+q(me)))).filter(x=>x.ATIVO==null||isTrue(x.ATIVO)).forEach(x=>{const k=String(x.APP||'');
-   if(k===CFG.adminKey)admin=true;else if(k.startsWith(CFG.areaPrefix))minhas.add(k.slice(CFG.areaPrefix.length));});}
- catch(e){console.warn('00_Acessos indisponível — administração oculta.',e.message);}
+ let acc=[];
+ try{acc=await loadAcessos();acc.filter(x=>x.ATIVO&&x.Title===me).forEach(x=>{const k=x.APP.toLowerCase();
+   if(k===CFG.adminKey)admin=true;else if(k.startsWith(CFG.areaPrefix))minhas.add(x.APP.slice(CFG.areaPrefix.length).toUpperCase());});}
+ catch(e){acc=[];console.warn('00_Acessos indisponível — administração oculta.',e.message);}
  let areas=[],areasOk=true;
- try{areas=(await items(CFG.lists.params,'$filter='+enc("APP eq 'PolySign'"))).filter(p=>p.MODULO==='Areas'&&p.CHAVE);}catch(e){areasOk=false;console.warn('Áreas indisponíveis:',e.message);}
+ try{areas=(await items(CFG.lists.params,'$filter='+enc("APP eq 'PolySign'"))).filter(p=>p.MODULO==='Areas'&&p.CHAVE).map(p=>({...p,CHAVE:String(p.CHAVE).trim().toUpperCase(),ATIVO:p.ATIVO!==false&&!/^(nao|não|false|0)$/i.test(String(p.ATIVO))}));}catch(e){areasOk=false;console.warn('Áreas indisponíveis:',e.message);}
  const E=CFG.lists.env;
  const envQ=admin?[items(E)]:[items(E,'$filter='+enc('EMAIL eq '+q(me))),...[...minhas].map(a=>items(E,'$filter='+enc('AREA eq '+q(a))))];
  const [docs,sigs,...parts]=await Promise.all([items(CFG.lists.docs),items(CFG.lists.sig),...envQ]);
  const byId=new Map();parts.flat().forEach(e=>byId.set(e.Id,e));
- let acessos=[];
- if(admin){try{acessos=await items(CFG.lists.acessos,'$filter='+enc("startswith(APP,'polysign.')"));}catch(e){console.warn('Acessos do PolySign indisponíveis:',e.message);}}
+ const acessos=admin?acc.filter(a=>a.APP.toLowerCase().startsWith('polysign.')).map(a=>({...a,APP:a.APP.toLowerCase()===CFG.adminKey?CFG.adminKey:CFG.areaPrefix+a.APP.slice(CFG.areaPrefix.length).toUpperCase()})):[];
  DB.admin=admin;DB.areasMinhas=minhas;DB.areas=areas.sort((x,y)=>String(x.CHAVE).localeCompare(String(y.CHAVE)));DB.areasOk=areasOk;DB.acessos=acessos;
  DB.docs=docs;DB.envs=[...byId.values()];DB.sigs=sigs;
 }
@@ -403,7 +409,7 @@ async function acessoForm(p){
    if(p.email===DB.me.email&&!want.has(CFG.adminKey)){toast('Você não pode remover o seu próprio acesso de administrador.','err');return false;}
    try{
     for(const [k] of opts){const rows=DB.acessos.filter(a=>low(a.Title)===p.email&&a.APP===k),on=rows.some(a=>isTrue(a.ATIVO)),w=want.has(k);
-     if(w&&!on){if(rows[0])await mergeItem(CFG.lists.acessos,rows[0],{ATIVO:true});else await addItem(CFG.lists.acessos,{Title:p.email,APP:k,PESSOA:p.nome,ATIVO:true});}
+     if(w&&!on){if(rows[0])await mergeItem(CFG.lists.acessos,rows[0],{ATIVO:true});else await addItem(CFG.lists.acessos,{Title:p.email,APP:k,ATIVO:true,PESSOAId:await ensureUser(p.email)});}
      if(!w&&on){for(const a of rows.filter(a=>isTrue(a.ATIVO)))await mergeItem(CFG.lists.acessos,a,{ATIVO:false});}}
    }catch(e){logApp(e,'seg.acessos');toast(e.message,'err');return false;}
    return true;}}]});
@@ -416,7 +422,7 @@ function tAreas(el){
   (DB.areasOk?'':'<div class="banner err"><span>A lista de parâmetros não respondeu. Atualize antes de alterar as áreas.</span></div>')+
   (DB.areas.length?'<div class="rows">'+DB.areas.map(a=>{const nd=DB.docs.filter(d=>d.AREA===a.CHAVE).length;return '<div class="row"><div class="main"><div class="t">'+esc(a.CHAVE)+' · '+esc(a.VALOR)+'</div><div class="meta">'+nd+(nd===1?' documento':' documentos')+'</div></div><div class="act">'+(isTrue(a.ATIVO)?'<span class="chip ok dot">Ativa</span>':'<span class="chip">Inativa</span>')+'<button class="btn sm" data-at="'+a.Id+'">'+(isTrue(a.ATIVO)?'Desativar':'Ativar')+'</button></div></div>';}).join('')+'</div>':'<div class="empty">Nenhuma área cadastrada.</div>')+
   '</div><div class="note">Desativar uma área impede novos documentos e novos envios nela. O que já foi enviado e assinado continua disponível.</div>';
- const novaArea=(sigla,nome)=>addItem(CFG.lists.params,{Title:'PolySign · Área '+sigla,APP:'PolySign',MODULO:'Areas',CHAVE:sigla,VALOR:nome,ATIVO:true,DESCRICAO:'Área dona de documentos no PolySign'});
+ const novaArea=(sigla,nome)=>addItem(CFG.lists.params,{APP:'PolySign',MODULO:'Areas',CHAVE:sigla,VALOR:nome,ATIVO:true,DESCRICAO:'Área dona de documentos no PolySign'});
  const sd=$('#sg-seed');if(sd)sd.onclick=async()=>{if(!DB.areasOk||DB.areas.length)return;sd.disabled=true;try{for(const [k,n] of CFG.areasPadrao)await novaArea(k,n);toast('Áreas criadas.');}catch(e){logApp(e,'seg.areas');toast(e.message,'err');}await refresh();};
  $('#sg-na').onclick=async()=>{if(!DB.areasOk){toast('Atualize a página antes de criar áreas.','err');return;}
   const r=await dialog({title:'Nova área',html:'<div class="field"><label for="a-k">Sigla</label><input type="text" id="a-k" maxlength="12" placeholder="FIN"><span class="hint">De 2 a 12 letras ou números, sem espaços. Não muda depois.</span></div><div class="field"><label for="a-n">Nome</label><input type="text" id="a-n" maxlength="80" placeholder="Financeiro"></div>',
