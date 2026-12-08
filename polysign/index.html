@@ -52,7 +52,7 @@
 <script src="/core/polystell.js?v=5"></script>
 <script>
 'use strict';
-const APP_VERSION='0.5.2';const APP_BUILD='2026-12-08';
+const APP_VERSION='0.5.3';const APP_BUILD='2026-12-08';
 const {$,$$,esc,icon,toast,dialog}=PS;
 const CFG={
  spHost:'https://'+PS.cfg.siteHost,
@@ -70,7 +70,7 @@ const CFG={
  rasc:'Rascunhos',convMax:8*60*1000,
  /* PDFs individuais (modelos preenchidos): pasta restrita à gestão; o fluxo "Novo envio" libera cada arquivo só para o destinatário.
     O app não cria esta pasta: criada pelo app, ela herdaria a leitura de todos. */
- indiv:'Individuais'
+ indiv:'Individuais',liberaMin:10
 };
 const SCOPE=[CFG.spHost+'/AllSites.Write'];
 const DB={me:null,admin:false,areasMinhas:new Set(),areas:[],areasOk:true,acessos:[],docs:[],envs:[],sigs:[],cfg:[]};
@@ -107,6 +107,8 @@ const fileUrl=name=>PS.cfg.sitePath+'/'+CFG.lib+'/'+name;
 async function download(name){const r=await api('/_api/web/GetFileByServerRelativeUrl('+q(fileUrl(name))+')/$value',{raw:true});return r.arrayBuffer();}
 const uploadEm=(pasta,name,buf)=>api('/_api/web/GetFolderByServerRelativeUrl('+q(PS.cfg.sitePath+'/'+CFG.lib+'/'+pasta)+')/Files/add(url='+q(name)+',overwrite=false)',{method:'POST',body:buf});
 const eIndiv=env=>String((env&&env.ARQUIVO)||'').startsWith(CFG.indiv+'/');
+/* PDF individual: 'ok' depois que o fluxo "Novo envio" grava LIBERACAO = Liberado no envio; sem isso, 'espera' nos primeiros minutos e 'atraso' depois */
+const liberacao=env=>!eIndiv(env)?'':String(env.LIBERACAO||'').trim().toLowerCase()==='liberado'?'ok':(Date.now()-new Date(env.Created).getTime())/60000<CFG.liberaMin?'espera':'atraso';
 const upload=(name,buf)=>api('/_api/web/GetFolderByServerRelativeUrl('+q(PS.cfg.sitePath+'/'+CFG.lib)+')/Files/add(url='+q(name)+',overwrite=false)',{method:'POST',body:buf});
 function logApp(e,tela){try{addItem(CFG.lists.log,{Title:new Date().toISOString(),APP:'PolySign',VERSAO:APP_VERSION,USUARIO:(DB.me&&DB.me.email)||'',TELA:tela||S.view,HTTP_STATUS:e&&e.status!=null?String(e.status):'',REQUEST_ID:(e&&e.requestId)||'',MENSAGEM:String((e&&e.message)||e).slice(0,255)}).catch(x=>console.warn('log não gravado:',x&&x.message));}catch(_){}}
 
@@ -269,7 +271,8 @@ async function vRead(el){
    await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;rendered=n;onScroll();}
  }catch(e){if(!still())return;integ.textContent='';
   /* PDF individual: até o fluxo liberar o arquivo para o destinatário, o SharePoint responde como se ele não existisse */
-  if(eIndiv(env)&&(e.status===403||e.status===404)){box.innerHTML='<div class="wait">Este documento ainda está sendo liberado para você.<br>Tente de novo em alguns minutos.</div>';return;}
+  if(eIndiv(env)&&own&&(e.status===403||e.status===404)&&liberacao(env)!=='ok'){const at=liberacao(env)==='atraso';
+   box.innerHTML='<div class="wait">'+(at?'A liberação deste documento está demorando mais que o normal.<br>Avise a TI.':'Este documento ainda está sendo liberado para você.<br>Tente de novo em alguns minutos.')+'</div>';if(at)logApp(new Error('PDF individual do envio '+env.Id+' sem liberação'),'read');return;}
   box.innerHTML='<div class="wait">Não foi possível abrir o documento.<br>'+esc(e.message||'')+'</div>';logApp(e,'read');}
 }
 async function assinar(env,d,decl){
@@ -320,15 +323,16 @@ async function pdfAssinado(env){
  pages.forEach((p,i)=>{const w=p.getWidth(),h=p.getHeight(),sz=Math.max(5,Math.min(6.5,(h-48)/Math.max(1,f.widthOfTextAtSize(l1+' · pág. 00/00',1))));
   p.drawText(l1+' · pág. '+(i+1)+'/'+n,{x:w-15,y:24,size:sz,font:f,color:cinza,rotate:degrees(90)});
   p.drawText(l2,{x:w-7,y:24,size:sz,font:f,color:cinza,rotate:degrees(90)});});
- const pg=pdf.addPage([595.28,841.89]);let y=770;
+ /* o comprovante continua em outra página quando não cabe (declarações longas) */
+ let pg=pdf.addPage([595.28,841.89]),y=770;const cabe=h=>{if(y-h<56){pg=pdf.addPage([595.28,841.89]);y=785;}};
  pg.drawText(lat('Comprovante de assinatura eletrônica'),{x:56,y,size:17,font:fb,color:rgb(.05,.1,.25)});y-=20;
  pg.drawText(lat('PolySign · Polystell do Brasil'),{x:56,y,size:10,font:f,color:cinza});y-=14;
  pg.drawLine({start:{x:56,y},end:{x:539,y},thickness:.7,color:rgb(.84,.85,.88)});y-=28;
- rows.forEach((r,i)=>{const mono=i>=rows.length-2,font=mono?fm:fb,size=mono?9.5:10.5;
-  pg.drawText(lat(r[0]),{x:56,y,size:9.5,font:f,color:cinza});
-  quebra(r[1],font,size,339).forEach(ln=>{pg.drawText(ln,{x:200,y,size,font,color:tinta});y-=15;});y-=8;});
- y-=6;pg.drawLine({start:{x:56,y},end:{x:539,y},thickness:.7,color:rgb(.84,.85,.88)});y-=18;
- quebra(NOTA_COMP+' Este arquivo é uma cópia do documento original com a marca da assinatura em cada página; o original, identificado pelo código de integridade acima, permanece guardado no PolySign.',f,8.5,483).forEach(ln=>{pg.drawText(ln,{x:56,y,size:8.5,font:f,color:cinza});y-=12.5;});
+ rows.forEach((r,i)=>{const mono=i>=rows.length-2,font=mono?fm:fb,size=mono?9.5:10.5,ls=quebra(r[1],font,size,339);
+  cabe(15);pg.drawText(lat(r[0]),{x:56,y,size:9.5,font:f,color:cinza});
+  (ls.length?ls:['']).forEach((ln,k)=>{if(k)cabe(15);pg.drawText(ln,{x:200,y,size,font,color:tinta});y-=15;});y-=8;});
+ cabe(40);y-=6;pg.drawLine({start:{x:56,y},end:{x:539,y},thickness:.7,color:rgb(.84,.85,.88)});y-=18;
+ quebra(NOTA_COMP+' Este arquivo é uma cópia do documento original com a marca da assinatura em cada página; o original, identificado pelo código de integridade acima, permanece guardado no PolySign.',f,8.5,483).forEach(ln=>{cabe(12.5);pg.drawText(ln,{x:56,y,size:8.5,font:f,color:cinza});y-=12.5;});
  pdf.setTitle(lat(d.nome+' — assinado por '+(s.NOME||env.PESSOA)));pdf.setSubject(lat('PolySign '+s.CODIGO_VERIFICACAO));pdf.setProducer('PolySign');
  return {bytes:await pdf.save(),nome:nomeArq(env,d,'_assinado_'+lat(s.NOME||env.PESSOA).trim().replace(/[^A-Za-z0-9]+/g,'_'))};
 }
@@ -359,7 +363,8 @@ function vAcomp(el){
    '<select id="sg-d" aria-label="Documento"><option value="">Todos os documentos</option>'+docsM.map(d=>'<option value="'+esc(d.CHAVE)+'"'+(S.doc===d.CHAVE?' selected':'')+'>'+esc(d.NOME)+'</option>').join('')+'</select>'+
    '<div class="seg">'+[['todos','Todos'],['pendente','Pendentes'],['assinado','Assinados'],['cancelado','Cancelados']].map(x=>'<button data-f="'+x[0]+'" aria-pressed="'+(S.filtro===x[0])+'">'+x[1]+'</button>').join('')+'</div></div>'+
   (list.length?'<div class="rows">'+list.map(e=>{const st=statusOf(e),s=sigOf(e);
-   return '<div class="row"><div class="main"><div class="t">'+esc(e.PESSOA||e.EMAIL)+'</div><div class="meta">'+esc(e.EMAIL||'')+' · '+esc(docName(e))+' · Rev. '+esc(e.REVISAO||'—')+(e.AREA?' · '+esc(e.AREA):'')+'</div><div class="meta">Enviado em '+esc(dth(e.Created))+(s?' · Assinado em '+esc(dth(s.Created)):'')+'</div>'+(st!=='assinado'&&sigRecusada(e)?'<div class="meta" style="color:var(--err)">Há uma assinatura não reconhecida: '+esc(sigRecusada(e))+'.</div>':'')+'</div>'+
+   return '<div class="row"><div class="main"><div class="t">'+esc(e.PESSOA||e.EMAIL)+'</div><div class="meta">'+esc(e.EMAIL||'')+' · '+esc(docName(e))+' · Rev. '+esc(e.REVISAO||'—')+(e.AREA?' · '+esc(e.AREA):'')+'</div><div class="meta">Enviado em '+esc(dth(e.Created))+(s?' · Assinado em '+esc(dth(s.Created)):'')+'</div>'+(st!=='assinado'&&sigRecusada(e)?'<div class="meta" style="color:var(--err)">Há uma assinatura não reconhecida: '+esc(sigRecusada(e))+'.</div>':'')+
+    (st==='pendente'&&liberacao(e)==='espera'?'<div class="meta">Aguardando o fluxo liberar o arquivo para a pessoa.</div>':st==='pendente'&&liberacao(e)==='atraso'?'<div class="meta" style="color:var(--err)">O arquivo ainda não foi liberado para a pessoa. Confira o fluxo “Novo envio” no Power Automate.</div>':'')+'</div>'+
    '<div class="act">'+(st==='assinado'?'<span class="chip ok dot">Assinado</span><button class="btn sm" data-comp="'+e.Id+'">Comprovante</button>':st==='pendente'?'<span class="chip warn dot">Pendente</span><button class="btn sm danger" data-canc="'+e.Id+'">Cancelar envio</button>':'<span class="chip">Cancelado</span>')+'</div></div>';}).join('')+'</div>'
   :'<div class="empty">Nenhum envio para este filtro.</div>')+'</div>'+foot();
  $('#sg-upd').onclick=refresh;
@@ -402,8 +407,10 @@ function vEnviar(el){
   :'<div class="panel"><div class="empty">Cadastre um documento ativo em <b>Documentos</b> antes de enviar.</div></div>')+foot();
  if(!ativos.length)return;
  const drawSel=()=>{$('#sg-sel').innerHTML=S.sel.map((p,i)=>'<div class="selbox"><div class="main"><b>'+esc(p.nome)+'</b><div class="meta">'+esc(p.email)+'</div></div><button data-rm="'+i+'">Remover</button></div>').join('');
-  $$('[data-rm]',el).forEach(b=>b.onclick=()=>{if(S.gerando)return;S.sel.splice(+b.dataset.rm,1);drawSel();});
+  $$('[data-rm]',el).forEach(b=>b.onclick=()=>{if(S.gerando)return;S.sel.splice(+b.dataset.rm,1);if(mod)limpar();drawSel();});
   const g=$('#sg-go');g.disabled=!S.sel.length||S.gerando;if(!mod)g.lastChild.textContent=S.sel.length?'Enviar para '+S.sel.length+(S.sel.length>1?' pessoas':' pessoa'):'Enviar';};
+ /* modelo: os dados pertencem à pessoa escolhida; se ela muda ou sai, o formulário é limpo para não ir dado de um no termo do outro */
+ const limpar=()=>{let tinha=false;campos.forEach(c=>{if(c.k==='DATA')return;if(String(vals[c.k]||'').trim()&&c.k!=='NOME')tinha=true;vals[c.k]='';const i=$('#sg-c-'+c.k);if(i)i.value='';});if(tinha)toast('Os dados do documento foram limpos porque a pessoa mudou.','warn');};
  drawSel();
  $('#sg-ed').onchange=e=>{if(S.gerando){e.target.value=S.envDoc;return;}S.envDoc=e.target.value;draw();};
  $$('[data-campo]',el).forEach(i=>i.oninput=()=>{vals[i.dataset.campo]=i.value;});
@@ -412,7 +419,7 @@ function vEnviar(el){
   pickT=setTimeout(async()=>{try{const res=await buscarPessoas(t);if(inp.value.trim()!==t)return;
     menu.innerHTML=res.length?res.map((p,i)=>'<button type="button" data-p="'+i+'">'+esc(p.nome)+'<div class="meta">'+esc(p.email)+'</div></button>').join(''):'<div class="empty" style="padding:14px">Ninguém encontrado.</div>';
     menu.hidden=false;$$('[data-p]',menu).forEach(b=>b.onclick=()=>{const p=res[+b.dataset.p];if(S.gerando)return;
-     if(mod){const ant=S.sel[0];S.sel=[p];const cn=$('#sg-c-NOME');if(cn&&(!cn.value.trim()||(ant&&cn.value===ant.nome))){cn.value=p.nome;vals.NOME=p.nome;}}
+     if(mod){const ant=S.sel[0];if(ant&&ant.email!==p.email)limpar();S.sel=[p];const cn=$('#sg-c-NOME');if(cn&&!cn.value.trim()){cn.value=p.nome;vals.NOME=p.nome;}}
      else if(!S.sel.some(x=>x.email===p.email))S.sel.push(p);
      inp.value='';menu.hidden=true;drawSel();inp.focus();});
    }catch(e){menu.innerHTML='<div class="empty" style="padding:14px">'+esc(e.message)+'</div>';menu.hidden=false;}},350);};
@@ -471,10 +478,16 @@ async function enviarModelo(){
  const pv=S.prev;if(!pv||busy||S.gerando)return;const d=docOf(pv.doc),bt=$('#sg-env');
  const erro=podeEnviar(d)||(!isModelo(d)||String(d.REVISAO)!==pv.rev?'O modelo mudou depois da prévia. Volte e gere de novo.':'');if(erro){toast(erro,'err');return;}
  S.gerando=true;if(bt)bt.disabled=true;
- try{const uid=await ensureUser(pv.p.email,pv.p.key),cod=code('ENV'),arq=d.CHAVE+'_R'+pv.rev.replace(/[^A-Za-z0-9]/g,'')+'_'+cod+'.pdf';
-  try{await uploadEm(CFG.indiv,arq,pv.buf.slice(0));}catch(e){if(e.status===404)e.message='A pasta “'+CFG.indiv+'” não existe na biblioteca do PolySign. Ela precisa ser criada e restrita pela TI.';throw e;}
-  await addItem(CFG.lists.env,{CODIGO_ENVIO:cod,DOC:d.CHAVE,REVISAO:pv.rev,ARQUIVO:CFG.indiv+'/'+arq,HASH:pv.hash,AREA:d.AREA||'',PESSOA:pv.p.nome,EMAIL:pv.p.email,DEST_ID:uid,
-   NOME_DOC:d.NOME||d.CHAVE,CODIGO_DOC:d.CODIGO||'',TIPO_DOC:d.TIPO||'',DECLARACAO:d.DECLARACAO||DECL_PADRAO,DADOS:JSON.stringify(pv.vals),STATUS:'Pendente'});
+ try{const uid=await ensureUser(pv.p.email,pv.p.key);pv.cod=pv.cod||code('ENV');
+  const cod=pv.cod,rel=CFG.indiv+'/'+d.CHAVE+'_R'+pv.rev.replace(/[^A-Za-z0-9]/g,'')+'_'+cod+'.pdf';
+  /* nova tentativa depois de uma falha: se o envio chegou a ser gravado, não repete; se não, tira o PDF que ficou sem envio antes de gravar de novo */
+  let ja=false;if(pv.tentou){ja=(await items(CFG.lists.env,'$filter='+enc('CODIGO_ENVIO eq '+q(cod)))).length>0;if(!ja)await lixeira(fileUrl(rel));}
+  pv.tentou=true;
+  if(!ja){
+   try{await uploadEm(CFG.indiv,rel.slice(CFG.indiv.length+1),pv.buf.slice(0));}catch(e){if(e.status===404)e.message='A pasta “'+CFG.indiv+'” não existe na biblioteca do PolySign. Ela precisa ser criada e restrita pela TI.';throw e;}
+   /* os valores preenchidos ficam só no PDF, que é restrito: a lista de envios é legível por todos */
+   await addItem(CFG.lists.env,{CODIGO_ENVIO:cod,DOC:d.CHAVE,REVISAO:pv.rev,ARQUIVO:rel,HASH:pv.hash,AREA:d.AREA||'',PESSOA:pv.p.nome,EMAIL:pv.p.email,DEST_ID:uid,
+    NOME_DOC:d.NOME||d.CHAVE,CODIGO_DOC:d.CODIGO||'',TIPO_DOC:d.TIPO||'',DECLARACAO:d.DECLARACAO||DECL_PADRAO,STATUS:'Pendente'});}
   descartarPrevia();S.sel=[];delete S.vals[d.CHAVE];S.gerando=false;toast('Envio criado.');
   await refresh();S.view='acomp';S.filtro='pendente';draw();
  }catch(e){logApp(e,'enviar.modelo');toast(e.message,'err');if(bt&&document.body.contains(bt))bt.disabled=false;}
@@ -558,8 +571,9 @@ const pastaRasc=()=>PS.cfg.sitePath+'/'+CFG.lib+'/'+CFG.rasc;
 const lixeira=url=>api('/_api/web/GetFileByServerRelativeUrl('+q(url)+')/recycle()',{method:'POST'}).catch(()=>{});
 const limparRasc=nome=>Promise.all([lixeira(pastaRasc()+'/'+nome+'.docx'),lixeira(pastaRasc()+'/'+nome+'.pdf')]);
 async function converter(docx,nome,tick,vivo){const pasta=pastaRasc(),t0=Date.now(),seg=()=>Math.round((Date.now()-t0)/1000);
- try{await api('/_api/web/GetFolderByServerRelativeUrl('+q(PS.cfg.sitePath+'/'+CFG.lib)+')/Folders/add('+q(CFG.rasc)+')',{method:'POST'});}catch(_){}
- await api('/_api/web/GetFolderByServerRelativeUrl('+q(pasta)+')/Files/add(url='+q(nome+'.docx')+',overwrite=false)',{method:'POST',body:docx});
+ /* o app não cria a pasta de rascunhos: criada por ele, ela herdaria a leitura de todos */
+ try{await api('/_api/web/GetFolderByServerRelativeUrl('+q(pasta)+')/Files/add(url='+q(nome+'.docx')+',overwrite=false)',{method:'POST',body:docx});}
+ catch(e){if(e.status===404)e.message='A pasta “'+CFG.rasc+'” não existe na biblioteca do PolySign. Ela precisa ser criada e restrita pela TI.';throw e;}
  while(Date.now()-t0<CFG.convMax){if(!vivo())return null;tick(seg(),false);await PS.sleep(5000);
   try{const r=await api('/_api/web/GetFileByServerRelativeUrl('+q(pasta+'/'+nome+'.pdf')+')/$value',{raw:true});const b=await r.arrayBuffer();if(pdfCompleto(b))return vivo()?b:null;tick(seg(),true);}catch(e){if(e.status!==404)throw e;}}
  throw new Error('O fluxo não devolveu o PDF em '+Math.round(CFG.convMax/60000)+' minutos. Confira no Power Automate se ele foi disparado e se gravou o PDF na pasta “'+CFG.rasc+'”.');}
@@ -702,6 +716,9 @@ async function tLog(el){
   el.innerHTML='<div class="panel"><div class="panel-h">'+icon('alert')+'<h2>Últimos erros registrados</h2></div>'+(rows.length?'<div class="rows">'+rows.map(r=>'<div class="row"><div class="main"><div class="t">'+esc(r.MENSAGEM||'')+'</div><div class="meta">'+esc(dths(r.Title||r.Created))+' · '+esc(r.USUARIO||'')+' · tela '+esc(r.TELA||'—')+' · v'+esc(r.VERSAO||'')+(r.HTTP_STATUS?' · HTTP '+esc(r.HTTP_STATUS):'')+(r.REQUEST_ID?' · '+esc(r.REQUEST_ID):'')+'</div></div></div>').join('')+'</div>':'<div class="empty">Nenhum erro registrado.</div>')+'</div>';
  }catch(e){el.innerHTML='<div class="panel"><div class="banner err"><span>'+esc(e.message)+'</span></div></div>';}
 }
+async function quemAcessa(url){const j=await api('/_api/web/GetFolderByServerRelativeUrl('+q(url)+')/ListItemAllFields/RoleAssignments?$expand=Member,RoleDefinitionBindings');
+ /* RoleTypeKind 1 = Acesso Limitado: aparece na pasta quando um arquivo dela é liberado para alguém, e não dá leitura da pasta */
+ return [...new Set(((j&&j.value)||[]).filter(r=>(r.RoleDefinitionBindings||[]).some(x=>x.RoleTypeKind!==1)).map(r=>(r.Member&&r.Member.Title)||'sem nome'))];}
 function tDiag(el){
  el.innerHTML='<div class="panel"><div class="panel-h">'+icon('shield')+'<h2>Verificar ambiente</h2><div class="sp"><button class="btn sm primary" id="sg-run">'+icon('refresh')+'Verificar agora</button></div></div><div class="rows" id="sg-res"><div class="empty">Somente leitura: confere listas, pasta de arquivos e componentes do app.</div></div></div>'+
   '<div class="panel"><div class="panel-h">'+icon('share')+'<h2>Teste de conversão Word → PDF</h2></div><div class="detail" style="margin:-6px 0 12px">Envia um Word para a pasta “'+esc(CFG.rasc)+'” e espera o fluxo do Power Automate devolver o PDF com o mesmo nome. É o mesmo caminho usado pelos modelos.</div>'+
@@ -727,11 +744,18 @@ function tDiag(el){
   add(true,'Usuário',DB.me.email+' · administrador');
   for(const n of Object.values(CFG.lists)){try{const j=await api(L(n)+'?$select=Title,ItemCount');add(true,'Lista '+n,(j&&j.ItemCount!=null?j.ItemCount+' itens':'acessível'));}catch(e){add(false,'Lista '+n,e.message);}}
   try{await api('/_api/web/GetFolderByServerRelativeUrl('+q(PS.cfg.sitePath+'/'+CFG.lib)+')?$select=Name,ItemCount');add(true,'Biblioteca '+CFG.lib,'acessível');}catch(e){add(false,'Biblioteca '+CFG.lib,e.message);}
-  for(const p of [CFG.indiv,CFG.rasc]){try{const j=await api('/_api/web/GetFolderByServerRelativeUrl('+q(PS.cfg.sitePath+'/'+CFG.lib+'/'+p)+')/ListItemAllFields?$select=HasUniqueRoleAssignments'),u=j&&j.HasUniqueRoleAssignments;
-    add(u===true?true:u===false?false:null,'Pasta '+p,u===true?'restrita: não herda as permissões da biblioteca':u===false?'herda as permissões da biblioteca, então todos conseguem ler. Restrinja a pasta à gestão':'existe. Confira no SharePoint se ela está restrita à gestão');
-   }catch(e){add(e.status===404?false:null,'Pasta '+p,e.status===404?'pasta não encontrada na biblioteca':'não foi possível conferir as permissões pelo app. Confira no SharePoint se ela está restrita à gestão');}}
+  /* "Permissões próprias" não quer dizer restrita: ao parar a herança, a pasta copia os grupos da biblioteca.
+     O OK só sai quando o app consegue listar quem acessa a pasta e pelo menos um grupo da biblioteca ficou de fora. */
+  const raiz=PS.cfg.sitePath+'/'+CFG.lib;let daBib=null;try{daBib=await quemAcessa(raiz);}catch(_){}
+  for(const p of [CFG.indiv,CFG.rasc]){try{const j=await api('/_api/web/GetFolderByServerRelativeUrl('+q(raiz+'/'+p)+')/ListItemAllFields?$select=HasUniqueRoleAssignments'),u=j&&j.HasUniqueRoleAssignments;
+    if(u===false){add(false,'Pasta '+p,'herda as permissões da biblioteca, então todos conseguem ler. Restrinja a pasta à gestão');continue;}
+    let quem=null;if(u===true){try{quem=await quemAcessa(raiz+'/'+p);}catch(_){}}
+    if(!quem||!daBib){add(null,'Pasta '+p,(u===true?'tem permissões próprias, mas o app não consegue listar quem tem acesso':'existe')+'. Confira no SharePoint se só a gestão lê a pasta');continue;}
+    const fora=daBib.filter(n=>!quem.includes(n));
+    add(fora.length>0,'Pasta '+p,fora.length?'acesso: '+quem.join(', ')+'. Sem acesso: '+fora.join(', '):'tem permissões próprias, mas com os mesmos grupos da biblioteca ('+quem.join(', ')+'). Remova quem não é da gestão');
+   }catch(e){add(e.status===404?false:null,'Pasta '+p,e.status===404?'pasta não encontrada na biblioteca':'não foi possível conferir as permissões pelo app. Confira no SharePoint se só a gestão lê a pasta');}}
   const COLS={[CFG.lists.docs]:['NOME','CHAVE','AREA','CODIGO','REVISAO','TIPO','ARQUIVO','HASH','DECLARACAO','ATIVO','MODELO','CAMPOS'],
-   [CFG.lists.env]:['CODIGO_ENVIO','DOC','REVISAO','ARQUIVO','HASH','AREA','PESSOA','EMAIL','STATUS','DEST_ID','NOME_DOC','CODIGO_DOC','TIPO_DOC','DECLARACAO','DADOS'],
+   [CFG.lists.env]:['CODIGO_ENVIO','DOC','REVISAO','ARQUIVO','HASH','AREA','PESSOA','EMAIL','STATUS','DEST_ID','NOME_DOC','CODIGO_DOC','TIPO_DOC','DECLARACAO','LIBERACAO'],
    [CFG.lists.sig]:['CODIGO_VERIFICACAO','ENVELOPE','DOC','REVISAO','HASH','NOME','EMAIL','METODO','DECLARACAO','DISPOSITIVO']};
   for(const [n,need] of Object.entries(COLS)){try{const j=await api(L(n)+'/fields?$select=InternalName&$top=500');const have=new Set((j.value||[]).map(f=>f.InternalName));const falta=need.filter(c=>!have.has(c));
     add(!falta.length,'Colunas de '+n,falta.length?'faltando: '+falta.join(', '):need.length+' colunas conferidas');}catch(e){add(false,'Colunas de '+n,e.message);}}
