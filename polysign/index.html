@@ -45,7 +45,7 @@
 <script src="/core/polystell.js?v=5"></script>
 <script>
 'use strict';
-const APP_VERSION='0.3.1';const APP_BUILD='2026-12-07';
+const APP_VERSION='0.3.3';const APP_BUILD='2026-12-07';
 const {$,$$,esc,icon,toast,dialog}=PS;
 const CFG={
  spHost:'https://'+PS.cfg.siteHost,
@@ -79,9 +79,9 @@ async function api(path,{method='GET',body,headers={},raw=false}={}){
 }
 const L=n=>"/_api/web/lists/getbytitle('"+n+"')";
 const q=s=>"'"+String(s).replace(/'/g,"''")+"'";
-async function items(list,query){let url=L(list)+'/items?$select=*,Author/EMail,Author/Title,Author/Name&$expand=Author&$top=2000'+(query?'&'+query:''),out=[];
+async function items(list,query){let url=L(list)+'/items?$select=*,Author/Id,Author/EMail,Author/Title,Author/Name&$expand=Author&$top=2000'+(query?'&'+query:''),out=[];
  while(url){const j=await api(url);out.push(...(j.value||[]));const n=j['odata.nextLink'];url=n?n.replace(CFG.base,''):null;}
- return out.map(it=>({...it,_etag:it['odata.etag']||'',_byEmail:String(it.Author?.EMail||'').toLowerCase(),_byId:it.AuthorId!=null?Number(it.AuthorId):null,_byLogin:String(it.Author?.Name||'').split('|').pop().toLowerCase(),_by:it.Author?.Title||''}));}
+ return out.map(it=>({...it,_etag:it['odata.etag']||'',_byEmail:String(it.Author?.EMail||'').toLowerCase(),_byId:it.AuthorId!=null?Number(it.AuthorId):(it.Author&&it.Author.Id!=null?Number(it.Author.Id):null),_byLogin:String(it.Author?.Name||'').split('|').pop().toLowerCase(),_by:it.Author?.Title||''}));}
 const addItem=(list,fields)=>api(L(list)+'/items',{method:'POST',body:fields});
 function mergeItem(list,it,fields){if(!it._etag)throw new Error('Versão do registro desconhecida — atualize a página.');
  return api(L(list)+'/items('+it.Id+')',{method:'POST',body:fields,headers:{'X-HTTP-Method':'MERGE','IF-MATCH':it._etag}});}
@@ -108,6 +108,11 @@ const autorDe=(s,email)=>{const e=low(email);return !!e&&(s._byEmail===e||s._byL
 const autorOk=(s,env)=>temDest(env)?(s._byId!=null&&s._byId===Number(env.DEST_ID)):autorDe(s,env.EMAIL);
 const sigValida=(s,env)=>String(s.ENVELOPE)===String(env.Id)&&autorOk(s,env)&&low(s.HASH)===low(env.HASH);
 function sigOf(env){return DB.sigs.find(s=>sigValida(s,env))||null;}
+/* assinatura que aponta para o envio mas não foi aceita: devolve o motivo, para a gestão enxergar em vez de sumir */
+function sigRecusada(env){const s=DB.sigs.find(x=>String(x.ENVELOPE)===String(env.Id)&&!sigValida(x,env));if(!s)return '';
+ if(low(s.HASH)!==low(env.HASH))return 'o arquivo assinado é diferente do arquivo deste envio';
+ const quem=(s._by||s._byEmail||s._byLogin||'conta desconhecida')+(s._byId!=null?' (conta nº '+s._byId+')':' (sem identificador de conta)');
+ return 'foi gravada por '+quem+', e o envio é para '+(temDest(env)?'a conta nº '+Number(env.DEST_ID):(env.EMAIL||'outra pessoa'));}
 /* desfecho único: uma assinatura válida sempre prevalece sobre o cancelamento */
 const statusOf=env=>sigOf(env)?'assinado':env.STATUS==='Cancelado'?'cancelado':'pendente';
 /* cópia histórica: nome, código, tipo e declaração valem como estavam quando o envio foi criado
@@ -288,7 +293,7 @@ function vAcomp(el){
    '<select id="sg-d" aria-label="Documento"><option value="">Todos os documentos</option>'+docsM.map(d=>'<option value="'+esc(d.CHAVE)+'"'+(S.doc===d.CHAVE?' selected':'')+'>'+esc(d.NOME)+'</option>').join('')+'</select>'+
    '<div class="seg">'+[['todos','Todos'],['pendente','Pendentes'],['assinado','Assinados'],['cancelado','Cancelados']].map(x=>'<button data-f="'+x[0]+'" aria-pressed="'+(S.filtro===x[0])+'">'+x[1]+'</button>').join('')+'</div></div>'+
   (list.length?'<div class="rows">'+list.map(e=>{const st=statusOf(e),s=sigOf(e);
-   return '<div class="row"><div class="main"><div class="t">'+esc(e.PESSOA||e.EMAIL)+'</div><div class="meta">'+esc(e.EMAIL||'')+' · '+esc(docName(e))+' · Rev. '+esc(e.REVISAO||'—')+(e.AREA?' · '+esc(e.AREA):'')+'</div><div class="meta">Enviado em '+esc(dth(e.Created))+(s?' · Assinado em '+esc(dth(s.Created)):'')+'</div></div>'+
+   return '<div class="row"><div class="main"><div class="t">'+esc(e.PESSOA||e.EMAIL)+'</div><div class="meta">'+esc(e.EMAIL||'')+' · '+esc(docName(e))+' · Rev. '+esc(e.REVISAO||'—')+(e.AREA?' · '+esc(e.AREA):'')+'</div><div class="meta">Enviado em '+esc(dth(e.Created))+(s?' · Assinado em '+esc(dth(s.Created)):'')+'</div>'+(st!=='assinado'&&sigRecusada(e)?'<div class="meta" style="color:var(--err)">Há uma assinatura não reconhecida: '+esc(sigRecusada(e))+'.</div>':'')+'</div>'+
    '<div class="act">'+(st==='assinado'?'<span class="chip ok dot">Assinado</span><button class="btn sm" data-comp="'+e.Id+'">Comprovante</button>':st==='pendente'?'<span class="chip warn dot">Pendente</span><button class="btn sm danger" data-canc="'+e.Id+'">Cancelar envio</button>':'<span class="chip">Cancelado</span>')+'</div></div>';}).join('')+'</div>'
   :'<div class="empty">Nenhum envio para este filtro.</div>')+'</div>'+foot();
  $('#sg-upd').onclick=refresh;
@@ -500,6 +505,8 @@ function tDiag(el){
    [CFG.lists.sig]:['CODIGO_VERIFICACAO','ENVELOPE','DOC','REVISAO','HASH','NOME','EMAIL','METODO','DECLARACAO','DISPOSITIVO']};
   for(const [n,need] of Object.entries(COLS)){try{const j=await api(L(n)+'/fields?$select=InternalName&$top=500');const have=new Set((j.value||[]).map(f=>f.InternalName));const falta=need.filter(c=>!have.has(c));
     add(!falta.length,'Colunas de '+n,falta.length?'faltando: '+falta.join(', '):need.length+' colunas conferidas');}catch(e){add(false,'Colunas de '+n,e.message);}}
+  try{const j=await api(L(CFG.lists.sig)+'?$select=ItemCount'),vis=(await items(CFG.lists.sig)).length,tot=Number(j&&j.ItemCount);
+   add(!(tot>vis),'Assinaturas visíveis para a gestão',tot>vis?'o app enxerga '+vis+' de '+tot+'. Confira o acesso de leitura no nível do item da lista (deve ser “Ler todos os itens”)':vis+' de '+(isNaN(tot)?vis:tot));}catch(e){add(false,'Assinaturas visíveis para a gestão',e.message);}
   add(DB.me.id!=null,'Identificador da sua conta',DB.me.id!=null?'nº '+DB.me.id+' no site':'não obtido');
   add(DB.areasOk&&DB.areas.some(a=>isTrue(a.ATIVO)),'Áreas',DB.areasOk?DB.areas.filter(a=>isTrue(a.ATIVO)).length+' ativas':'lista de parâmetros indisponível');
   const ks=DB.docs.map(d=>d.CHAVE),dup=ks.filter((k,i)=>ks.indexOf(k)!==i);add(!dup.length,'Chaves de documento exclusivas',dup.length?'repetidas: '+[...new Set(dup)].join(', '):ks.length+' documentos');
