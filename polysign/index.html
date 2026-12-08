@@ -45,7 +45,7 @@
 <script src="/core/polystell.js?v=5"></script>
 <script>
 'use strict';
-const APP_VERSION='0.4.0';const APP_BUILD='2026-12-07';
+const APP_VERSION='0.4.1';const APP_BUILD='2026-12-07';
 const {$,$$,esc,icon,toast,dialog}=PS;
 const CFG={
  spHost:'https://'+PS.cfg.siteHost,
@@ -62,7 +62,13 @@ const CFG={
  rasc:'Rascunhos',convMax:8*60*1000
 };
 const SCOPE=[CFG.spHost+'/AllSites.Write'];
-const DB={me:null,admin:false,areasMinhas:new Set(),areas:[],areasOk:true,acessos:[],docs:[],envs:[],sigs:[]};
+const DB={me:null,admin:false,areasMinhas:new Set(),areas:[],areasOk:true,acessos:[],docs:[],envs:[],sigs:[],cfg:[]};
+/* parâmetros de comportamento (linhas do PolySign na 00_Parametros_Apps, MODULO = Config).
+   Todo parâmetro novo entra aqui; chave que só existe no código é configuração oculta. */
+const PARAMS=[{chave:'BAIXAR_ORIGINAL',rotulo:'Colaborador pode baixar o documento original',padrao:false,
+ desc:'Desligado, quem assina só baixa a cópia com a marca da assinatura em todas as páginas. A gestão da área sempre pode baixar o original.'}];
+/* fail closed: se a lista de parâmetros não respondeu, vale o comportamento mais restrito */
+function param(chave){const p=PARAMS.find(x=>x.chave===chave);if(!p||!DB.areasOk)return false;const r=DB.cfg.find(x=>x.CHAVE===chave);return r?/^(sim|true|1)$/i.test(String(r.VALOR).trim()):p.padrao;}
 const S={view:'pend',envId:null,filtro:'todos',doc:'',busca:'',sel:[],envDoc:'',seg:'acessos'};
 let UI=null,acct=null,busy=false;
 
@@ -148,7 +154,8 @@ async function loadAll(){
    if(k===CFG.adminKey)admin=true;else if(k.startsWith(CFG.areaPrefix))minhas.add(x.APP.slice(CFG.areaPrefix.length).toUpperCase());});}
  catch(e){acc=[];console.warn('00_Acessos indisponível — administração oculta.',e.message);}
  let areas=[],areasOk=true;
- try{areas=(await items(CFG.lists.params,'$filter='+enc("APP eq 'PolySign'"))).filter(p=>p.MODULO==='Areas'&&p.CHAVE).map(p=>({...p,CHAVE:String(p.CHAVE).trim().toUpperCase(),ATIVO:p.ATIVO!==false&&!/^(nao|não|false|0)$/i.test(String(p.ATIVO))}));}catch(e){areasOk=false;console.warn('Áreas indisponíveis:',e.message);}
+ try{const prm=await items(CFG.lists.params,'$filter='+enc("APP eq 'PolySign'"));DB.cfg=prm.filter(p=>p.MODULO==='Config'&&p.CHAVE&&p.ATIVO!==false).map(p=>({...p,CHAVE:String(p.CHAVE).trim().toUpperCase()}));
+  areas=prm.filter(p=>p.MODULO==='Areas'&&p.CHAVE).map(p=>({...p,CHAVE:String(p.CHAVE).trim().toUpperCase(),ATIVO:p.ATIVO!==false&&!/^(nao|não|false|0)$/i.test(String(p.ATIVO))}));}catch(e){areasOk=false;DB.cfg=[];console.warn('Áreas e parâmetros indisponíveis:',e.message);}
  const E=CFG.lists.env;
  const envQ=admin?[items(E)]:[items(E,'$filter='+enc('EMAIL eq '+q(me))),...(DB.me.id!=null?[items(E,'$filter='+enc('DEST_ID eq '+DB.me.id))]:[]),...[...minhas].map(a=>items(E,'$filter='+enc('AREA eq '+q(a))))];
  const [docs,sigs,...parts]=await Promise.all([items(CFG.lists.docs),items(CFG.lists.sig),...envQ]);
@@ -317,7 +324,7 @@ function comprovante(env){
    let p=$('#sg-print');if(!p){p=document.createElement('div');p.id='sg-print';document.body.appendChild(p);}
    p.innerHTML='<h1>Comprovante de assinatura eletrônica</h1><p>PolySign · Polystell do Brasil</p><dl>'+dl(false)+'</dl><div class="fine">'+esc(NOTA_COMP)+'</div>';
    window.print();return false;}},
-  {label:'Baixar original',onClick:tentar(async()=>baixar(await originalConferido(env),nomeArq(env,d)))},
+  ...(canManage(env.AREA)||param('BAIXAR_ORIGINAL')?[{label:'Baixar original',onClick:tentar(async()=>baixar(await originalConferido(env),nomeArq(env,d)))}]:[]),
   {label:'Baixar assinado',onClick:tentar(async()=>{const r=await pdfAssinado(env);baixar(r.bytes,r.nome);})},
   {label:'Fechar',kind:'primary',value:null}]});
 }
@@ -456,11 +463,11 @@ async function docForm(doc){
 const papelNome=k=>k===CFG.adminKey?'Administrador':'Gestor · '+k.slice(CFG.areaPrefix.length);
 function vSeg(el){
  if(!DB.admin){S.view='pend';draw();return;}
- const tabs=[['acessos','Acessos'],['areas','Áreas'],['log','Log'],['diag','Diagnóstico']];
+ const tabs=[['acessos','Acessos'],['areas','Áreas'],['params','Parâmetros'],['log','Log'],['diag','Diagnóstico']];
  el.innerHTML=head('Segurança (TI)','Quem administra o PolySign, as áreas donas de documentos e a saúde do ambiente.')+
   '<div class="seg solid" style="margin-bottom:16px">'+tabs.map(t=>'<button data-tab="'+t[0]+'" aria-pressed="'+(S.seg===t[0])+'">'+t[1]+'</button>').join('')+'</div><div id="sg-tab"></div>'+foot();
  $$('[data-tab]',el).forEach(b=>b.onclick=()=>{S.seg=b.dataset.tab;vSeg(el);});
- ({acessos:tAcessos,areas:tAreas,log:tLog,diag:tDiag}[S.seg]||tAcessos)($('#sg-tab'));
+ ({acessos:tAcessos,areas:tAreas,params:tParams,log:tLog,diag:tDiag}[S.seg]||tAcessos)($('#sg-tab'));
 }
 function tAcessos(el){
  const by=new Map();DB.acessos.filter(a=>isTrue(a.ATIVO)).forEach(a=>{const k=low(a.Title);if(!by.has(k))by.set(k,{email:k,nome:a.PESSOA||k,keys:[]});by.get(k).keys.push(String(a.APP));});
@@ -507,6 +514,15 @@ function tAreas(el){
     try{await novaArea(k,n);return true;}catch(e){logApp(e,'seg.areas');toast(e.message,'err');return false;}}}]});
   if(r){toast('Área criada.');await refresh();}};
  $$('[data-at]',el).forEach(b=>b.onclick=async()=>{const a=DB.areas.find(x=>x.Id===+b.dataset.at);try{await mergeItem(CFG.lists.params,a,{ATIVO:!isTrue(a.ATIVO)});await refresh();}catch(e){logApp(e,'seg.areas');toast(e.message,'err');}});
+}
+function tParams(el){
+ el.innerHTML='<div class="panel"><div class="panel-h">'+icon('gear')+'<h2>Parâmetros</h2></div>'+
+  (DB.areasOk?'':'<div class="banner err"><span>A lista de parâmetros não respondeu. Enquanto isso vale o comportamento mais restrito e não é possível alterar.</span></div>')+
+  '<div class="rows">'+PARAMS.map((p,i)=>{const on=param(p.chave);return '<div class="row"><div class="main"><div class="t">'+esc(p.rotulo)+'</div><div class="meta">'+esc(p.desc)+'</div></div><div class="act">'+(on?'<span class="chip ok dot">Ligado</span>':'<span class="chip">Desligado</span>')+'<button class="btn sm" data-pm="'+i+'"'+(DB.areasOk?'':' disabled')+'>'+(on?'Desligar':'Ligar')+'</button></div></div>';}).join('')+'</div></div>';
+ $$('[data-pm]',el).forEach(b=>b.onclick=async()=>{if(!DB.admin||!DB.areasOk)return;const p=PARAMS[+b.dataset.pm],novo=param(p.chave)?'Não':'Sim',r=DB.cfg.find(x=>x.CHAVE===p.chave);b.disabled=true;
+  try{if(r)await mergeItem(CFG.lists.params,r,{VALOR:novo});else await addItem(CFG.lists.params,{APP:'PolySign',MODULO:'Config',CHAVE:p.chave,VALOR:novo,ATIVO:true,DESCRICAO:p.rotulo});toast('Parâmetro atualizado.');}
+  catch(e){logApp(e,'seg.params');toast(e.message,'err');}
+  await refresh();});
 }
 async function tLog(el){
  el.innerHTML='<div class="panel"><div class="empty">Carregando…</div></div>';
