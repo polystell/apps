@@ -52,7 +52,7 @@
 <script src="/core/polystell.js?v=5"></script>
 <script>
 'use strict';
-const APP_VERSION='0.5.3';const APP_BUILD='2026-12-08';
+const APP_VERSION='0.5.4';const APP_BUILD='2026-12-08';
 const {$,$$,esc,icon,toast,dialog}=PS;
 const CFG={
  spHost:'https://'+PS.cfg.siteHost,
@@ -86,6 +86,8 @@ let UI=null,acct=null,busy=false;
 /* ---------------- transporte (SharePoint REST pelo core) ---------------- */
 async function api(path,{method='GET',body,headers={},raw=false}={}){
  const bin=body instanceof ArrayBuffer;
+ /* toda leitura leva um parâmetro único: sem ele, o navegador pode devolver uma resposta guardada (contagem de itens e permissões de pasta saíam desatualizadas no Diagnóstico) */
+ if(method==='GET')path+=(path.includes('?')?'&':'?')+'_='+Date.now();
  const r=await PS.sprest(CFG.base+path,{method,scopes:SCOPE,
   headers:{Accept:'application/json;odata=minimalmetadata',...(body!=null&&!bin?{'Content-Type':'application/json;odata=nometadata'}:{}),...headers},
   body:body==null?undefined:(bin?body:JSON.stringify(body))});
