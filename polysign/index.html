@@ -52,7 +52,7 @@
 <script src="/core/polystell.js?v=5"></script>
 <script>
 'use strict';
-const APP_VERSION='0.5.0';const APP_BUILD='2026-12-08';
+const APP_VERSION='0.5.1';const APP_BUILD='2026-12-08';
 const {$,$$,esc,icon,toast,dialog}=PS;
 const CFG={
  spHost:'https://'+PS.cfg.siteHost,
@@ -425,7 +425,7 @@ async function gerarPrevia(){
  const vivo=()=>S.gerando===tk&&S.view==='enviar'&&!S.prev&&document.body.contains(st);
  const nome='RASC_'+Date.now()+'_'+code('X').slice(2,6);let subiu=false;S.gerando=tk;trava(true);
  try{st.textContent='Preparando o documento…';
-  const base=await download(d.ARQUIVO);if(await sha256(base)!==low(d.HASH))throw new Error('O modelo guardado não confere com o que foi cadastrado. Avise a TI.');
+  const base=await download(d.ARQUIVO);if(await hashModelo(base)!==low(d.HASH))throw new Error('O modelo guardado não confere com o que foi cadastrado. Cadastre uma nova revisão do modelo em Documentos.');
   const docx=await preencherModelo(base,vals);subiu=true;
   const buf=await converter(docx,nome,(t,grav)=>{st.textContent=grav?'O PDF apareceu, aguardando o fluxo terminar de gravar… '+t+' s':'Gerando o PDF… '+t+' s. Costuma levar cerca de um minuto.';},vivo);
   if(!buf){limparRasc(nome);return;}
@@ -513,6 +513,12 @@ function loadZip(){if(!zipReady)zipReady=PS.loadScript(CFG.jszip).then(()=>{if(!
 function pTextos(p){const ts=[];let m;RX_T.lastIndex=0;while((m=RX_T.exec(p)))ts.push({i:m.index,len:m[0].length,txt:m[1]});return ts;}
 async function abrirDocx(buf){await loadZip();let zip;try{zip=await JSZip.loadAsync(buf);}catch(_){zip=null;}
  if(!zip||!zip.file('word/document.xml'))throw new Error('O arquivo não é um Word (.docx) válido.');return zip;}
+/* O SharePoint regrava propriedades dentro dos arquivos do Office quando os guarda, então os bytes do .docx mudam
+   depois do envio e o SHA-256 do arquivo inteiro deixa de bater. A integridade do modelo é conferida pelo conteúdo:
+   o SHA-256 das partes de texto (documento, cabeçalhos, rodapés e notas), calculado sobre a cópia já guardada. */
+async function hashModelo(buf){const zip=await abrirDocx(buf);let acc='';
+ for(const n of Object.keys(zip.files).filter(n=>DOCX_PARTES.test(n)).sort())acc+=n+':'+await sha256(await zip.file(n).async('arraybuffer'))+'\n';
+ return sha256(new TextEncoder().encode(acc));}
 /* lê o modelo e devolve os campos encontrados; campo que só aparece sozinho no parágrafo vira lista (uma linha por item) */
 async function lerModelo(buf){const zip=await abrirDocx(buf),campos=[],soltas=[];
  for(const n of Object.keys(zip.files).filter(n=>DOCX_PARTES.test(n))){const xml=await zip.file(n).async('string');
@@ -595,8 +601,9 @@ async function docForm(doc){
      if(!m.campos.length){toast('Nenhum campo entre chaves foi encontrado no Word. Exemplo de campo: {{NOME}}.','err');return false;}
      if(m.campos.length>40){toast('O modelo tem campos demais (máximo de 40).','err');return false;}campos=m.campos;}
     else if(new TextDecoder().decode(buf.slice(0,5))!=='%PDF-'){toast('O arquivo não é um PDF válido.','err');return false;}
-    const hash=await sha256(buf),name=chave+'_R'+rev.replace(/[^A-Za-z0-9]/g,'')+'_'+Date.now()+(mod?'.docx':'.pdf');
+    const name=chave+'_R'+rev.replace(/[^A-Za-z0-9]/g,'')+'_'+Date.now()+(mod?'.docx':'.pdf');
     await upload(name,buf);
+    const hash=mod?await hashModelo(await download(name)):await sha256(buf);
     const fields={NOME:nome,CODIGO:g('f-c').value.trim(),REVISAO:rev,TIPO:g('f-t').value,DECLARACAO:g('f-d').value.trim(),ARQUIVO:name,HASH:hash,...(mod?{MODELO:true,CAMPOS:JSON.stringify(campos)}:{})};
     if(novo)await addItem(CFG.lists.docs,{...fields,CHAVE:chave,AREA:area,ATIVO:true});else await mergeItem(CFG.lists.docs,doc,fields);
     return true;
@@ -723,6 +730,7 @@ function tDiag(el){
   add(DB.areasOk&&DB.areas.some(a=>isTrue(a.ATIVO)),'Áreas',DB.areasOk?DB.areas.filter(a=>isTrue(a.ATIVO)).length+' ativas':'lista de parâmetros indisponível');
   const ks=DB.docs.map(d=>d.CHAVE),dup=ks.filter((k,i)=>ks.indexOf(k)!==i);add(!dup.length,'Chaves de documento exclusivas',dup.length?'repetidas: '+[...new Set(dup)].join(', '):ks.length+' documentos');
   const semC=DB.docs.filter(d=>isModelo(d)&&!camposDe(d).length);add(!semC.length,'Modelos com campos',semC.length?'sem campos lidos: '+semC.map(d=>d.CHAVE).join(', '):DB.docs.filter(isModelo).length+' modelos');
+  for(const d of DB.docs.filter(x=>isModelo(x)&&isTrue(x.ATIVO))){try{const ok=await hashModelo(await download(d.ARQUIVO))===low(d.HASH);add(ok,'Modelo '+d.CHAVE,ok?'Word guardado confere com o cadastro':'o Word guardado não confere com o cadastro. Cadastre uma nova revisão do modelo');}catch(e){add(false,'Modelo '+d.CHAVE,e.message);}}
   const semA=DB.docs.filter(d=>!DB.areas.some(a=>a.CHAVE===d.AREA));add(!semA.length,'Documentos com área válida',semA.length?'sem área cadastrada: '+semA.map(d=>d.CHAVE).join(', '):'todos');
   if(S.view==='seg'&&S.seg==='diag')res.innerHTML=out.join('');};
 }
