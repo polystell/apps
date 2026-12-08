@@ -52,7 +52,7 @@
 <script src="/core/polystell.js?v=5"></script>
 <script>
 'use strict';
-const APP_VERSION='0.5.1';const APP_BUILD='2026-12-08';
+const APP_VERSION='0.5.2';const APP_BUILD='2026-12-08';
 const {$,$$,esc,icon,toast,dialog}=PS;
 const CFG={
  spHost:'https://'+PS.cfg.siteHost,
@@ -67,7 +67,10 @@ const CFG={
  pdflib:'/core/vendor/pdf-lib-1.17.1.min.js',
  jszip:'/core/vendor/jszip-3.10.1.min.js',
  maxPdf:20*1024*1024,maxDocx:10*1024*1024,
- rasc:'Rascunhos',convMax:8*60*1000
+ rasc:'Rascunhos',convMax:8*60*1000,
+ /* PDFs individuais (modelos preenchidos): pasta restrita à gestão; o fluxo "Novo envio" libera cada arquivo só para o destinatário.
+    O app não cria esta pasta: criada pelo app, ela herdaria a leitura de todos. */
+ indiv:'Individuais'
 };
 const SCOPE=[CFG.spHost+'/AllSites.Write'];
 const DB={me:null,admin:false,areasMinhas:new Set(),areas:[],areasOk:true,acessos:[],docs:[],envs:[],sigs:[],cfg:[]};
@@ -102,6 +105,8 @@ function mergeItem(list,it,fields){if(!it._etag)throw new Error('Versão do regi
  return api(L(list)+'/items('+it.Id+')',{method:'POST',body:fields,headers:{'X-HTTP-Method':'MERGE','IF-MATCH':it._etag}});}
 const fileUrl=name=>PS.cfg.sitePath+'/'+CFG.lib+'/'+name;
 async function download(name){const r=await api('/_api/web/GetFileByServerRelativeUrl('+q(fileUrl(name))+')/$value',{raw:true});return r.arrayBuffer();}
+const uploadEm=(pasta,name,buf)=>api('/_api/web/GetFolderByServerRelativeUrl('+q(PS.cfg.sitePath+'/'+CFG.lib+'/'+pasta)+')/Files/add(url='+q(name)+',overwrite=false)',{method:'POST',body:buf});
+const eIndiv=env=>String((env&&env.ARQUIVO)||'').startsWith(CFG.indiv+'/');
 const upload=(name,buf)=>api('/_api/web/GetFolderByServerRelativeUrl('+q(PS.cfg.sitePath+'/'+CFG.lib)+')/Files/add(url='+q(name)+',overwrite=false)',{method:'POST',body:buf});
 function logApp(e,tela){try{addItem(CFG.lists.log,{Title:new Date().toISOString(),APP:'PolySign',VERSAO:APP_VERSION,USUARIO:(DB.me&&DB.me.email)||'',TELA:tela||S.view,HTTP_STATUS:e&&e.status!=null?String(e.status):'',REQUEST_ID:(e&&e.requestId)||'',MENSAGEM:String((e&&e.message)||e).slice(0,255)}).catch(x=>console.warn('log não gravado:',x&&x.message));}catch(_){}}
 
@@ -262,7 +267,10 @@ async function vRead(el){
   for(let n=1;n<=total;n++){const pg=await pdf.getPage(n);if(!still())return;const vp0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:w/vp0.width*dpr});
    const c=document.createElement('canvas');c.width=Math.floor(vp.width);c.height=Math.floor(vp.height);c.style.width=Math.floor(vp.width/dpr)+'px';box.appendChild(c);
    await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;rendered=n;onScroll();}
- }catch(e){if(!still())return;box.innerHTML='<div class="wait">Não foi possível abrir o documento.<br>'+esc(e.message||'')+'</div>';integ.textContent='';logApp(e,'read');}
+ }catch(e){if(!still())return;integ.textContent='';
+  /* PDF individual: até o fluxo liberar o arquivo para o destinatário, o SharePoint responde como se ele não existisse */
+  if(eIndiv(env)&&(e.status===403||e.status===404)){box.innerHTML='<div class="wait">Este documento ainda está sendo liberado para você.<br>Tente de novo em alguns minutos.</div>';return;}
+  box.innerHTML='<div class="wait">Não foi possível abrir o documento.<br>'+esc(e.message||'')+'</div>';logApp(e,'read');}
 }
 async function assinar(env,d,decl){
  const r=await dialog({title:'Confirmar assinatura',html:'<p>Você está assinando eletronicamente:</p><dl class="sg-kv"><dt>Documento</dt><dd>'+esc(docName(env))+'</dd><dt>Revisão</dt><dd>'+esc(env.REVISAO||'—')+'</dd><dt>Assinante</dt><dd>'+esc(DB.me.name)+'<br><span style="font-weight:500;color:var(--muted)">'+esc(DB.me.email)+'</span></dd></dl>',
@@ -464,8 +472,8 @@ async function enviarModelo(){
  const erro=podeEnviar(d)||(!isModelo(d)||String(d.REVISAO)!==pv.rev?'O modelo mudou depois da prévia. Volte e gere de novo.':'');if(erro){toast(erro,'err');return;}
  S.gerando=true;if(bt)bt.disabled=true;
  try{const uid=await ensureUser(pv.p.email,pv.p.key),cod=code('ENV'),arq=d.CHAVE+'_R'+pv.rev.replace(/[^A-Za-z0-9]/g,'')+'_'+cod+'.pdf';
-  await upload(arq,pv.buf.slice(0));
-  await addItem(CFG.lists.env,{CODIGO_ENVIO:cod,DOC:d.CHAVE,REVISAO:pv.rev,ARQUIVO:arq,HASH:pv.hash,AREA:d.AREA||'',PESSOA:pv.p.nome,EMAIL:pv.p.email,DEST_ID:uid,
+  try{await uploadEm(CFG.indiv,arq,pv.buf.slice(0));}catch(e){if(e.status===404)e.message='A pasta “'+CFG.indiv+'” não existe na biblioteca do PolySign. Ela precisa ser criada e restrita pela TI.';throw e;}
+  await addItem(CFG.lists.env,{CODIGO_ENVIO:cod,DOC:d.CHAVE,REVISAO:pv.rev,ARQUIVO:CFG.indiv+'/'+arq,HASH:pv.hash,AREA:d.AREA||'',PESSOA:pv.p.nome,EMAIL:pv.p.email,DEST_ID:uid,
    NOME_DOC:d.NOME||d.CHAVE,CODIGO_DOC:d.CODIGO||'',TIPO_DOC:d.TIPO||'',DECLARACAO:d.DECLARACAO||DECL_PADRAO,DADOS:JSON.stringify(pv.vals),STATUS:'Pendente'});
   descartarPrevia();S.sel=[];delete S.vals[d.CHAVE];S.gerando=false;toast('Envio criado.');
   await refresh();S.view='acomp';S.filtro='pendente';draw();
@@ -709,7 +717,7 @@ function tDiag(el){
    out.innerHTML='<span class="chip ok dot">Convertido</span> PDF com '+pdf.numPages+(pdf.numPages===1?' página':' páginas')+', em '+(t+5)+' s. <a href="'+u+'" target="_blank" rel="noopener">Abrir o PDF</a> e conferir se o layout ficou igual ao do Word.';
   }catch(e){logApp(e,'seg.conv');out.innerHTML='<span class="chip err dot">Falhou</span> '+esc(e.message);}
   finally{bt.disabled=false;}};
- $('#sg-run').onclick=async()=>{const out=[],add=(ok,t,d)=>out.push('<div class="row"><div class="main"><div class="t">'+esc(t)+'</div><div class="meta">'+esc(d)+'</div></div><div class="act"><span class="chip '+(ok?'ok':'err')+' dot">'+(ok?'OK':'Falhou')+'</span></div></div>');
+ $('#sg-run').onclick=async()=>{const out=[],add=(ok,t,d)=>out.push('<div class="row"><div class="main"><div class="t">'+esc(t)+'</div><div class="meta">'+esc(d)+'</div></div><div class="act"><span class="chip '+(ok===null?'warn':ok?'ok':'err')+' dot">'+(ok===null?'Conferir':ok?'OK':'Falhou')+'</span></div></div>');
   const res=$('#sg-res');res.innerHTML='<div class="empty">Verificando…</div>';
   add(true,'Aplicativo','PolySign v'+APP_VERSION+' · build '+APP_BUILD);
   add(!!(window.PS&&PS.sprest&&PS.mount&&PS.auth),'Core compartilhado','/core/polystell.js');
@@ -719,6 +727,9 @@ function tDiag(el){
   add(true,'Usuário',DB.me.email+' · administrador');
   for(const n of Object.values(CFG.lists)){try{const j=await api(L(n)+'?$select=Title,ItemCount');add(true,'Lista '+n,(j&&j.ItemCount!=null?j.ItemCount+' itens':'acessível'));}catch(e){add(false,'Lista '+n,e.message);}}
   try{await api('/_api/web/GetFolderByServerRelativeUrl('+q(PS.cfg.sitePath+'/'+CFG.lib)+')?$select=Name,ItemCount');add(true,'Biblioteca '+CFG.lib,'acessível');}catch(e){add(false,'Biblioteca '+CFG.lib,e.message);}
+  for(const p of [CFG.indiv,CFG.rasc]){try{const j=await api('/_api/web/GetFolderByServerRelativeUrl('+q(PS.cfg.sitePath+'/'+CFG.lib+'/'+p)+')/ListItemAllFields?$select=HasUniqueRoleAssignments'),u=j&&j.HasUniqueRoleAssignments;
+    add(u===true?true:u===false?false:null,'Pasta '+p,u===true?'restrita: não herda as permissões da biblioteca':u===false?'herda as permissões da biblioteca, então todos conseguem ler. Restrinja a pasta à gestão':'existe. Confira no SharePoint se ela está restrita à gestão');
+   }catch(e){add(e.status===404?false:null,'Pasta '+p,e.status===404?'pasta não encontrada na biblioteca':'não foi possível conferir as permissões pelo app. Confira no SharePoint se ela está restrita à gestão');}}
   const COLS={[CFG.lists.docs]:['NOME','CHAVE','AREA','CODIGO','REVISAO','TIPO','ARQUIVO','HASH','DECLARACAO','ATIVO','MODELO','CAMPOS'],
    [CFG.lists.env]:['CODIGO_ENVIO','DOC','REVISAO','ARQUIVO','HASH','AREA','PESSOA','EMAIL','STATUS','DEST_ID','NOME_DOC','CODIGO_DOC','TIPO_DOC','DECLARACAO','DADOS'],
    [CFG.lists.sig]:['CODIGO_VERIFICACAO','ENVELOPE','DOC','REVISAO','HASH','NOME','EMAIL','METODO','DECLARACAO','DISPOSITIVO']};
