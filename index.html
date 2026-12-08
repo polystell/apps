@@ -4,549 +4,798 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<meta name="description" content="Polystell Apps. Seu ambiente de aplicativos corporativos.">
-<title>Polystell Apps | Seu ambiente de trabalho</title>
+<title>PolySign · Assinatura de documentos | Polystell Apps</title>
 <link rel="stylesheet" href="/core/polystell.css?v=5">
 <style>
-/* ===== Hub v2 — tudo sob o namespace do app (nunca no :root) ===== */
-.ps-page,#modal,#busy{--panel:var(--surface);--soft:#F3F4F8;--mute:var(--muted);--primary:var(--blue);--primary-ink:#FFFFFF;--primary-soft:var(--blue-soft);--ok:#1e7d5f;--ok-soft:#e5f3ed;--warn:#7E5C00;--warn-soft:#FFF2C7;--bad:#B81F46;--bad-soft:#FBE4EA;--draft:#5E6372;--draft-soft:#ECEDF2}
-:is(.ps-page,#modal) :is(input[type=text],input[type=search],input[type=number],input[type=tel],input[type=email],input[type=date],input[type=time],input:not([type]),select,textarea){width:auto;min-height:0;font-size:inherit}
-:is(.ps-page,#modal) .pagehead{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:18px}
-:is(.ps-page,#modal) .pagehead h1{font-size:26px;font-weight:650;letter-spacing:-.8px;margin:0 0 5px}
-:is(.ps-page,#modal) .pagehead p{margin:0;font-size:13px;color:var(--mute)}
-:is(.ps-page,#modal) .dateline{font-size:12px;color:#708096;white-space:nowrap}
-/* hero */
-:is(.ps-page,#modal) .hero{position:relative;overflow:hidden;border-radius:16px;background:linear-gradient(145deg,#0D1A41 0%,#14265c 55%,#1a2f6e 100%);color:#fff;padding:28px 32px;margin-bottom:22px;display:grid;grid-template-columns:1fr 290px;gap:20px;align-items:center;isolation:isolate}
-:is(.ps-page,#modal) .hero:before{content:"";position:absolute;width:420px;height:420px;right:-60px;top:-160px;background:radial-gradient(circle,#4169d033,transparent 65%);z-index:-1}
-:is(.ps-page,#modal) .hero .wmstar{position:absolute;right:110px;bottom:-110px;width:320px;height:320px;opacity:.07;z-index:-1}
-:is(.ps-page,#modal) .hero .eyebrow{font-size:10px;letter-spacing:.17em;color:#a9c1f8;font-weight:650;margin-bottom:9px}
-:is(.ps-page,#modal) .hero h2{font-size:28px;font-weight:580;letter-spacing:-1px;margin:0 0 7px;line-height:1.25}
-:is(.ps-page,#modal) .hero p{font-size:13px;color:#c0cce0;margin:0;max-width:460px;line-height:1.8}
-:is(.ps-page,#modal) .hstats{background:#ffffff08;border:1px solid #ffffff14;border-radius:12px;padding:14px 18px}
-:is(.ps-page,#modal) .hstat{display:flex;gap:12px;align-items:center;padding:9px 0}
-:is(.ps-page,#modal) .hstat+.hstat{border-top:1px solid #ffffff0d}
-:is(.ps-page,#modal) .hstat .hico{width:34px;height:34px;border:1px solid #ffffff12;background:#ffffff06;border-radius:8px;display:grid;place-items:center;color:#b8cfff;flex-shrink:0}
-:is(.ps-page,#modal) .hstat .hico svg{width:17px;height:17px}
-:is(.ps-page,#modal) .hstat strong{display:block;font-size:23px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1}
-:is(.ps-page,#modal) .hstat small{display:block;font-size:10px;color:#b1c1d9;margin-top:5px}
-@media(max-width:1080px){:is(.ps-page,#modal) .hero{grid-template-columns:1fr}:is(.ps-page,#modal) .hstats{display:none}}
-/* seções */
-:is(.ps-page,#modal) .shead{display:flex;align-items:center;gap:9px;margin:0 0 12px}
-:is(.ps-page,#modal) .shead svg{width:17px;height:17px;color:#697b98}
-:is(.ps-page,#modal) .shead h2{font-size:16px;font-weight:650;letter-spacing:-.4px;margin:0}
-:is(.ps-page,#modal) .shead .n{font-size:10px;min-width:22px;height:22px;display:grid;place-items:center;border-radius:6px;background:#e9edf4;color:#617188;font-weight:600;padding:0 6px}
-:is(.ps-page,#modal) .shead .sp{margin-left:auto;display:flex;gap:8px;align-items:center}
-/* favoritos */
-:is(.ps-page,#modal) .favs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-bottom:22px}
-:is(.ps-page,#modal) .fav{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow);cursor:pointer;text-align:left;font:inherit;color:inherit;min-width:0}
-:is(.ps-page,#modal) .fav:hover{border-color:#b1c4ec}
-:is(.ps-page,#modal) .fav h3{font-size:13px;font-weight:600;margin:0 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-:is(.ps-page,#modal) .fav p{font-size:11px;color:var(--mute);margin:0}
-:is(.ps-page,#modal) .fav .go{margin-left:auto;color:#8c9bb2;flex-shrink:0}
-:is(.ps-page,#modal) .favempty{border:1px dashed #ccd7e7;border-radius:12px;padding:16px 18px;display:flex;align-items:center;gap:12px;background:#f9fbfd;font-size:12px;color:var(--mute);line-height:1.7;margin-bottom:22px}
-:is(.ps-page,#modal) .favempty svg{color:#8ca1bf;flex-shrink:0}
-@media(max-width:900px){:is(.ps-page,#modal) .favs{grid-template-columns:1fr 1fr}}
-/* ícone de app */
-:is(.ps-page,#modal) .aicon{width:42px;height:42px;border-radius:10px;display:grid;place-items:center;flex-shrink:0;background:var(--tint,#edf2ff);color:var(--tone,#365acb)}
-:is(.ps-page,#modal) .aicon svg{width:21px;height:21px}
-/* filtros + busca */
-:is(.ps-page,#modal) .chips{display:flex;gap:8px;margin:0 0 16px;flex-wrap:wrap}
-:is(.ps-page,#modal) .chip{font-size:12px;min-height:34px;display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:#6a7a91;cursor:pointer;font:inherit}
-:is(.ps-page,#modal) .chip:hover{border-color:#b9c9e8}
-:is(.ps-page,#modal) .chip[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600}
-:is(.ps-page,#modal) .chip i{font-style:normal;font-size:10px;opacity:.75}
-:is(.ps-page,#modal) .hubsearch{position:relative;width:min(320px,100%)}
-:is(.ps-page,#modal) .hubsearch svg{position:absolute;left:12px;top:11px;width:17px;height:17px;color:#7e8ba0;pointer-events:none}
-:is(.ps-page,#modal) .hubsearch input{width:100%;height:40px;border:1px solid var(--line);border-radius:10px;background:#F7F8FB;padding:0 60px 0 38px;color:var(--ink)}
-:is(.ps-page,#modal) .hubsearch kbd{position:absolute;right:10px;top:11px;font-size:10px;color:#6d7b90;border:1px solid #dfe5ee;border-radius:4px;padding:2px 6px;background:#fff;font-family:inherit}
-/* grid de apps */
-:is(.ps-page,#modal) .agrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
-@media(max-width:1200px){:is(.ps-page,#modal) .agrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:700px){:is(.ps-page,#modal) .agrid{grid-template-columns:1fr}}
-:is(.ps-page,#modal) .acard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 18px 0;min-height:188px;display:flex;flex-direction:column;box-shadow:var(--shadow);transition:border-color .15s}
-:is(.ps-page,#modal) .acard:hover{border-color:#b0c3e8}
-:is(.ps-page,#modal) .acard .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px;gap:8px}
-:is(.ps-page,#modal) .acard .acts{display:flex;gap:4px;align-items:center}
-:is(.ps-page,#modal) .acard h3{font-size:14px;font-weight:600;margin:0 0 6px;letter-spacing:-.1px}
-:is(.ps-page,#modal) .acard h3 button{font:inherit;background:none;border:0;padding:0;color:inherit;cursor:pointer;text-align:left}
-:is(.ps-page,#modal) .acard h3 button:hover{color:var(--primary)}
-:is(.ps-page,#modal) .acard .desc{font-size:12px;color:var(--mute);line-height:1.7;margin:0 0 14px;flex:1}
-:is(.ps-page,#modal) .acard .foot{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #edf0f5;padding:12px 0;font-size:11px;color:#7a889c}
-:is(.ps-page,#modal) .acard .foot b{font-size:12px;color:var(--primary);font-weight:600;display:inline-flex;gap:5px;align-items:center;cursor:pointer}
-:is(.ps-page,#modal) .acard .foot b svg{width:13px;height:13px}
-:is(.ps-page,#modal) .acard.man{background:#fffdfc}
-:is(.ps-page,#modal) .starbtn{display:grid;place-items:center;border:0;background:transparent;border-radius:6px;width:28px;height:28px;color:#9cacc1;cursor:pointer;padding:0}
-:is(.ps-page,#modal) .starbtn svg{width:16px;height:16px}
-:is(.ps-page,#modal) .starbtn:hover{background:#f4f7fd;color:#4264a6}
-:is(.ps-page,#modal) .starbtn[aria-pressed="true"]{color:#4264a6}
-:is(.ps-page,#modal) .starbtn[aria-pressed="true"] svg{fill:#dce6fd}
-:is(.ps-page,#modal) .badge{font-size:9px;font-weight:600;padding:4px 8px;border-radius:999px;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;background:var(--ok-soft);color:var(--ok)}
-:is(.ps-page,#modal) .badge:before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}
-:is(.ps-page,#modal) .badge.dep{background:var(--primary-soft);color:var(--primary)}
-:is(.ps-page,#modal) .badge.man{background:var(--warn-soft);color:var(--warn)}
-:is(.ps-page,#modal) .emptybox{grid-column:1/-1;background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;align-items:center;justify-content:center;flex-direction:column;min-height:200px;text-align:center;padding:26px}
-:is(.ps-page,#modal) .emptybox svg{width:30px;height:30px;color:#8ea1bd;margin-bottom:12px}
-:is(.ps-page,#modal) .emptybox h3{font-size:15px;margin:0 0 8px}
-:is(.ps-page,#modal) .emptybox p{font-size:12px;line-height:1.7;max-width:420px;color:var(--mute);margin:0}
-/* avisos / texto */
-:is(.ps-page,#modal) .warnline{background:var(--warn-soft);border:1px solid #ecd9a0;color:var(--warn);border-radius:10px;padding:12px 15px;font-size:12px;line-height:1.7;margin:0 0 16px}
-:is(.ps-page,#modal) .hint{font-size:12px;color:var(--mute);line-height:1.7;margin:8px 0 14px}
-:is(.ps-page,#modal) .empty{font-size:12px;color:var(--mute);padding:14px 2px}
-:is(.ps-page,#modal) .detline{display:block;font-size:11px;color:var(--mute);margin-top:2px}
-:is(.ps-page,#modal) .sub.code{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:10px;color:#8a94ab;display:block;margin-top:2px}
-/* painéis / tabelas / abas da Segurança */
-:is(.ps-page,#modal) .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:18px 20px}
-:is(.ps-page,#modal) .seg{display:inline-flex;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px;flex-wrap:wrap;margin-bottom:14px}
-:is(.ps-page,#modal) .seg button{padding:6px 14px;background:transparent;border:0;border-radius:999px;cursor:pointer;font:inherit;font-size:13px;color:var(--ink);min-height:0}
-:is(.ps-page,#modal) .seg button[aria-pressed="true"]{background:var(--primary);color:var(--primary-ink);font-weight:600;box-shadow:0 1px 4px rgba(33,65,162,.35)}
-:is(.ps-page,#modal) .row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0}
-:is(.ps-page,#modal) .gridwrap{overflow:auto;border:1px solid var(--line);border-radius:10px}
-:is(.ps-page,#modal) table.simple{width:100%;border-collapse:collapse;font-size:13px}
-:is(.ps-page,#modal) table.simple th{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#8a94ab;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);background:#FAFBFD;white-space:nowrap}
-:is(.ps-page,#modal) table.simple td{padding:11px 12px;border-bottom:1px solid #EFF1F6;vertical-align:middle}
-:is(.ps-page,#modal) table.simple tr:last-child td{border-bottom:0}
-:is(.ps-page,#modal) .chipk{font-size:10px;font-weight:600;padding:3px 9px;border-radius:999px;display:inline-flex;align-items:center;gap:5px}
-:is(.ps-page,#modal) .chipk:before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}
-:is(.ps-page,#modal) .c-ok{background:var(--ok-soft);color:var(--ok)}
-:is(.ps-page,#modal) .c-bad{background:var(--bad-soft);color:var(--bad)}
-:is(.ps-page,#modal) .c-draft{background:var(--draft-soft);color:var(--draft)}
-:is(.ps-page,#modal) .muted{color:var(--mute)}
-/* split Acessos */
-:is(.ps-page,#modal) .split{display:grid;grid-template-columns:320px minmax(0,1fr);gap:14px;align-items:start}
-@media(max-width:1000px){:is(.ps-page,#modal) .split{grid-template-columns:1fr}}
-:is(.ps-page,#modal) .ulist{max-height:480px;overflow:auto;margin:10px -6px 0;padding:0 6px}
-:is(.ps-page,#modal) .urow{display:flex;align-items:center;gap:10px;padding:10px 10px;border-radius:9px;border:1px solid transparent;cursor:pointer;width:100%;background:none;font:inherit;text-align:left;color:inherit}
-:is(.ps-page,#modal) .urow:hover{background:#F6F8FC}
-:is(.ps-page,#modal) .urow[aria-pressed="true"]{background:var(--primary-soft);border-color:var(--blue-line)}
-:is(.ps-page,#modal) .urow .uav{width:32px;height:32px;border-radius:50%;background:var(--primary-soft);color:var(--primary);display:grid;place-items:center;font-size:11px;font-weight:700;flex-shrink:0}
-:is(.ps-page,#modal) .urow h4{font-size:13px;font-weight:600;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-:is(.ps-page,#modal) .urow p{font-size:11px;color:var(--mute);margin:1px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-:is(.ps-page,#modal) .urow .n{margin-left:auto;font-size:10px;background:#e9edf4;color:#617188;border-radius:5px;padding:2px 7px;font-weight:600;flex-shrink:0}
-:is(.ps-page,#modal) .mrow{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #edf0f5}
-:is(.ps-page,#modal) .mrow:last-child{border-bottom:0}
-:is(.ps-page,#modal) .mrow h4{font-size:13px;font-weight:600;margin:0}
-:is(.ps-page,#modal) .mrow small{display:block;font-size:11px;color:var(--mute);margin-top:1px}
-:is(.ps-page,#modal) .mlab{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8a94ab;font-weight:650;margin:16px 0 4px}
-/* toggle */
-:is(.ps-page,#modal) .tg{margin-left:auto;width:42px;height:24px;border-radius:999px;background:#cfd4e0;position:relative;flex-shrink:0;border:0;cursor:pointer;padding:0}
-:is(.ps-page,#modal) .tg:after{content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;top:3px;left:3px;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
-:is(.ps-page,#modal) .tg[aria-pressed="true"]{background:var(--primary)}
-:is(.ps-page,#modal) .tg[aria-pressed="true"]:after{left:21px}
-:is(.ps-page,#modal) .locktxt{margin-left:auto;font-size:10px;color:#8a94ab;display:inline-flex;gap:5px;align-items:center}
-:is(.ps-page,#modal) .locktxt svg{width:12px;height:12px}
-/* botões (reusa .btn do core) + rodapé + busy */
-:is(.ps-page,#modal) #pfoot{margin-top:auto;border-top:1px solid var(--line);padding:16px 2px 4px;display:flex;align-items:center;gap:8px;font-size:12px;color:#7d8a9d;line-height:1.6}
-:is(.ps-page,#modal) #pfoot svg{width:14px;height:14px;flex-shrink:0}
-#busy{position:fixed;right:18px;bottom:18px;background:#192943;color:#fff;border-radius:10px;padding:10px 16px;font-size:12px;z-index:300;box-shadow:0 12px 35px #14213b40}
+/* PolySign — só componentes próprios, sempre sob o namespace do app.
+   Shell, tema, botões, chips e diálogos vêm do /core/. */
+:is(.ps-page,.ps-dlg) .sg-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+:is(.ps-page,.ps-dlg) .sg-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow)}
+:is(.ps-page,.ps-dlg) .sg-card h3{margin:0;font-size:16px;font-weight:650;letter-spacing:-.2px;line-height:1.35}
+:is(.ps-page,.ps-dlg) .sg-card .meta{font-size:13px;color:var(--muted);line-height:1.5}
+:is(.ps-page,.ps-dlg) .sg-card .tags{display:flex;gap:6px;flex-wrap:wrap}
+:is(.ps-page,.ps-dlg) .sg-card .btn{margin-top:auto}
+:is(.ps-page,.ps-dlg) .sg-read{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
+:is(.ps-page,.ps-dlg) .sg-doc{background:#5b6170;border:1px solid var(--line);border-radius:var(--radius);height:calc(100vh - 236px);min-height:420px;overflow:auto;padding:18px;display:flex;flex-direction:column;align-items:center;gap:14px}
+:is(.ps-page,.ps-dlg) .sg-doc canvas{background:#fff;box-shadow:0 2px 12px #0005;max-width:100%;height:auto;border-radius:2px}
+:is(.ps-page,.ps-dlg) .sg-doc .wait{color:#e6e8ee;font-size:13px;padding:40px 0}
+:is(.ps-page,.ps-dlg) .sg-sideb{position:sticky;top:100px}
+:is(.ps-page,.ps-dlg) .sg-bar{height:6px;border-radius:99px;background:var(--line-2);overflow:hidden;margin:8px 0 4px}
+:is(.ps-page,.ps-dlg) .sg-bar i{display:block;height:100%;width:0;background:var(--blue);border-radius:99px;transition:width .2s}
+:is(.ps-page,.ps-dlg) .sg-decl{font-size:13.5px;line-height:1.65;background:#f4f6fa;border-radius:10px;padding:12px 14px;margin:12px 0;color:#3a4558}
+:is(.ps-page,.ps-dlg) .sg-chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:600;margin:12px 0 14px;cursor:pointer}
+:is(.ps-page,.ps-dlg) .sg-chk input{width:18px;height:18px;min-height:0;margin-top:2px;flex:none;accent-color:var(--blue)}
+:is(.ps-page,.ps-dlg) .sg-kv{display:grid;grid-template-columns:150px 1fr;gap:7px 14px;font-size:14px;margin:6px 0 4px}
+:is(.ps-page,.ps-dlg) .sg-kv dt{color:var(--muted)}
+:is(.ps-page,.ps-dlg) .sg-kv dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+:is(.ps-page,.ps-dlg) .sg-mono{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace;font-size:12.5px;font-weight:500}
+:is(.ps-page,.ps-dlg) .sg-sel{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+:is(.ps-page,.ps-dlg) .sg-foot{margin-top:auto;padding:18px 2px 0;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:7px}
+:is(.ps-page,.ps-dlg) .sg-foot svg{width:13px;height:13px;stroke:var(--muted);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:is(.ps-page,.ps-dlg) .sg-toolbar select{width:auto;min-width:220px}
+:is(.ps-page,.ps-dlg) .sg-campos{border-top:1px solid var(--line);margin-top:6px;padding-top:16px}
+:is(.ps-page,.ps-dlg) .sg-campos h3{margin:0 0 4px;font-size:15px;font-weight:650}
+:is(.ps-page,.ps-dlg) .sg-campos textarea{min-height:112px}
+:is(.ps-page,.ps-dlg) .sg-st{font-size:13px;color:var(--muted);margin-top:12px;min-height:20px;line-height:1.5}
+:is(.ps-page,.ps-dlg) .sg-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+:is(.ps-page,.ps-dlg) .sg-kv.wide{grid-template-columns:110px 1fr}
+:is(.ps-page,.ps-dlg) .sg-kv .pre{white-space:pre-line}
+.ps-page{display:flex;flex-direction:column}
+#sg-print{display:none}
+@media(max-width:1100px){:is(.ps-page,.ps-dlg) .sg-read{grid-template-columns:1fr}:is(.ps-page,.ps-dlg) .sg-sideb{position:static}:is(.ps-page,.ps-dlg) .sg-doc{height:62vh}}
+@media(max-width:560px){:is(.ps-page,.ps-dlg) .sg-doc{padding:8px;gap:8px}:is(.ps-page,.ps-dlg) .sg-kv{grid-template-columns:1fr;gap:2px 0}:is(.ps-page,.ps-dlg) .sg-kv dd{margin-bottom:8px}}
+@media print{body>*:not(#sg-print){display:none!important}#sg-print{display:block;font:14px "Open Sans","Segoe UI",Arial;color:#111;padding:24px}
+ #sg-print h1{font-size:20px;margin:0 0 4px}#sg-print p{color:#555;margin:0 0 18px}#sg-print dl{display:grid;grid-template-columns:190px 1fr;gap:9px 14px}#sg-print dt{color:#555}#sg-print dd{margin:0;font-weight:600;overflow-wrap:anywhere}#sg-print .fine{margin-top:26px;font-size:11.5px;color:#666;line-height:1.6}}
 </style>
 </head>
 <body>
 <script src="/core/polystell.js?v=5"></script>
 <script>
 'use strict';
-/* =====================================================================
-   POLYSTELL APPS — HUB v2 sobre o core v5.
-   Catálogo: 00_Catalogo_Apps (CHAVE exclusiva + ACESSO Geral/Por liberação)
-   Liberações: 00_Acessos (APP+PESSOA+ATIVO) — visibilidade é usabilidade;
-   a barreira real é a permissão de cada app no SharePoint.
-   Log central: 00_Log_Apps. Parâmetros: 00_Parametros_Apps (APP='Hub').
-   Nenhum segredo neste arquivo; papéis/autorizações só em listas.
-===================================================================== */
-const APP_VERSION='2.0.0';const APP_BUILD='2026-10-29';
+const APP_VERSION='0.5.4';const APP_BUILD='2026-12-08';
+const {$,$$,esc,icon,toast,dialog}=PS;
 const CFG={
- spHost:'https://'+PS.cfg.siteHost, sitePath:PS.cfg.sitePath,
- lists:{cat:'00_Catalogo_Apps',acc:'00_Acessos',log:'00_Log_Apps',par:'00_Parametros_Apps'},
- adminKey:'hub.admin'
+ spHost:'https://'+PS.cfg.siteHost,
+ base:'https://'+PS.cfg.siteHost+PS.cfg.sitePath,
+ lists:{docs:'10_Sign_Documentos',env:'10_Sign_Envelopes',sig:'10_Sign_Assinaturas',acessos:'00_Acessos',params:'00_Parametros_Apps',log:'00_Log_Apps'},
+ /* pasta dos PDFs dentro da biblioteca do app (padrão do site: uma biblioteca "NN - App ..." por aplicativo) */
+ lib:'10  App PolySign/10_Sign_Arquivos',
+ adminKey:'polysign.admin',areaPrefix:'polysign.area.',
+ grupo:'GESTORES',
+ pdfjs:'/core/vendor/pdf-4.10.38.min.js',
+ pdfWorker:'/core/vendor/pdf-4.10.38.worker.min.js',
+ pdflib:'/core/vendor/pdf-lib-1.17.1.min.js',
+ jszip:'/core/vendor/jszip-3.10.1.min.js',
+ maxPdf:20*1024*1024,maxDocx:10*1024*1024,
+ rasc:'Rascunhos',convMax:8*60*1000,
+ /* PDFs individuais (modelos preenchidos): pasta restrita à gestão; o fluxo "Novo envio" libera cada arquivo só para o destinatário.
+    O app não cria esta pasta: criada pelo app, ela herdaria a leitura de todos. */
+ indiv:'Individuais',liberaMin:10
 };
-const SCOPE_SP=[CFG.spHost+'/AllSites.Write'];
-const API=CFG.spHost+CFG.sitePath+'/_api/';
-const esc=PS.esc,norm=PS.norm,toast=PS.toast;
-const collator=new Intl.Collator('pt-BR',{sensitivity:'base',numeric:true});
-const asText=v=>{if(v==null)return'';if(typeof v==='object')return String(v.Url||v.url||v.Description||'').trim();return String(v).trim();};
+const SCOPE=[CFG.spHost+'/AllSites.Write'];
+const DB={me:null,admin:false,areasMinhas:new Set(),areas:[],areasOk:true,acessos:[],docs:[],envs:[],sigs:[],cfg:[]};
+/* parâmetros de comportamento (linhas do PolySign na 00_Parametros_Apps, MODULO = Config).
+   Todo parâmetro novo entra aqui; chave que só existe no código é configuração oculta. */
+const PARAMS=[{chave:'BAIXAR_ORIGINAL',rotulo:'Colaborador pode baixar o documento original',padrao:false,
+ desc:'Desligado, quem assina só baixa a cópia com a marca da assinatura em todas as páginas. A gestão da área sempre pode baixar o original.'}];
+/* fail closed: se a lista de parâmetros não respondeu, vale o comportamento mais restrito */
+function param(chave){const p=PARAMS.find(x=>x.chave===chave);if(!p||!DB.areasOk)return false;const r=DB.cfg.find(x=>x.CHAVE===chave);return r?/^(sim|true|1)$/i.test(String(r.VALOR).trim()):p.padrao;}
+const S={view:'pend',envId:null,filtro:'todos',doc:'',busca:'',sel:[],envDoc:'',seg:'acessos',vals:{},prev:null,gerando:false};
+let UI=null,acct=null,busy=false;
 
-/* ---------------- camada REST (mesma disciplina do Planejamento) ---------------- */
-const ETAGS={};const tagKey=(l,id)=>l+'#'+id;
-const bumpTag=(l,id)=>{const k=tagKey(l,id),m=/^"?(\d+)"?$/.exec(ETAGS[k]||'');if(m)ETAGS[k]='"'+(Number(m[1])+1)+'"';else delete ETAGS[k];};
-const readTag=r=>r['odata.etag']||r['@odata.etag']||(r.__metadata&&r.__metadata.etag)||null;
-async function sp(path,opt={}){
-  if((opt.merge||opt.del)&&!opt.etag)throw Object.assign(new Error('A versão deste registro não está disponível — recarregando os dados; tente novamente.'),{status:412});
-  const headers={Accept:'application/json;odata=minimalmetadata','Content-Type':opt.ctype||'application/json;odata=nometadata'};
-  if(opt.merge){headers['IF-MATCH']=opt.etag;headers['X-HTTP-Method']='MERGE';}
-  if(opt.del){headers['IF-MATCH']=opt.etag;headers['X-HTTP-Method']='DELETE';}
-  const res=await PS.sprest(path.startsWith('http')?path:API+path,{method:opt.method||'GET',headers,body:opt.body!=null?JSON.stringify(opt.body):undefined,scopes:SCOPE_SP});
-  if(res.status===412)throw Object.assign(new Error('O registro foi alterado por outra pessoa enquanto você editava (412).'),{status:412,requestId:res.headers.get('SPRequestGuid')||res.headers.get('request-id')||''});
-  if(!res.ok){let d='';try{d=(await res.text()).slice(0,400);}catch(e){}
-    throw Object.assign(new Error('HTTP '+res.status+' em '+path+'\n'+d),{status:res.status,requestId:res.headers.get('SPRequestGuid')||res.headers.get('request-id')||''});}
-  if(res.status===204)return {ETag:res.headers.get('ETag')||null};
-  const txt=await res.text();return txt?JSON.parse(txt):null;
+/* ---------------- transporte (SharePoint REST pelo core) ---------------- */
+async function api(path,{method='GET',body,headers={},raw=false}={}){
+ const bin=body instanceof ArrayBuffer;
+ /* toda leitura leva um parâmetro único: sem ele, o navegador pode devolver uma resposta guardada (contagem de itens e permissões de pasta saíam desatualizadas no Diagnóstico) */
+ if(method==='GET')path+=(path.includes('?')?'&':'?')+'_='+Date.now();
+ const r=await PS.sprest(CFG.base+path,{method,scopes:SCOPE,
+  headers:{Accept:'application/json;odata=minimalmetadata',...(body!=null&&!bin?{'Content-Type':'application/json;odata=nometadata'}:{}),...headers},
+  body:body==null?undefined:(bin?body:JSON.stringify(body))});
+ if(!r.ok){let d='';try{const j=await r.json();d=j?.['odata.error']?.message?.value||j?.error?.message?.value||'';}catch(_){}
+  const msg=r.status===403?'Sem permissão para esta operação.':r.status===404?'Lista ou arquivo não encontrado.':r.status===412?'O registro foi alterado por outra pessoa. Atualize e tente de novo.':'SharePoint '+r.status+(d?' — '+d:'');
+  throw Object.assign(new Error(msg),{status:r.status,requestId:r.headers.get('sprequestguid')||'',uncertain:method!=='GET'&&r.status>=500});}
+ if(raw)return r;if(r.status===204)return null;
+ try{return await r.json();}catch(e){if(method==='GET')throw new Error('Resposta inválida do SharePoint.');return null;}
 }
-async function getAll(list,query){
-  let url="web/lists/getbytitle('"+encodeURIComponent(list)+"')/items?"+query;const out=[];
-  while(url){const j=await sp(url);(j.value||[]).forEach(r=>{const et=readTag(r);if(et&&r.Id!=null)ETAGS[tagKey(list,r.Id)]=et;});out.push(...(j.value||[]));url=j['odata.nextLink']||null;}
-  return out;
-}
-const mergeItem=async(list,id,fields)=>{const r=await sp("web/lists/getbytitle('"+encodeURIComponent(list)+"')/items("+id+")",{method:'POST',merge:true,etag:ETAGS[tagKey(list,id)],body:fields});
-  if(r&&r.ETag)ETAGS[tagKey(list,id)]=r.ETag;else bumpTag(list,id);return r;};
-const addItem=async(list,fields)=>{const j=await sp("web/lists/getbytitle('"+encodeURIComponent(list)+"')/items",{method:'POST',body:fields});if(j&&j.Id!=null)ETAGS[tagKey(list,j.Id)]=readTag(j)||'"1"';return j;};
-async function ensureUser(email){const j=await sp('web/ensureuser',{method:'POST',body:{logonName:'i:0#.f|membership|'+email}});return j.Id;}
-function logApp(e,tela){
-  try{
-    const f={Title:new Date().toISOString(),APP:'Hub',VERSAO:APP_VERSION,USUARIO:(DB.me&&DB.me.email)||'',TELA:tela||S.view,HTTP_STATUS:String((e&&e.status)!=null?e.status:''),REQUEST_ID:String((e&&e.requestId)||''),MENSAGEM:String((e&&e.message)||e).slice(0,255)};
-    addItem(CFG.lists.log,f).catch(err=>console.warn('log indisponível:',err&&err.message));
-  }catch(_){console.warn('log não gravado');}
-}
+const L=n=>"/_api/web/lists/getbytitle('"+n+"')";
+const q=s=>"'"+String(s).replace(/'/g,"''")+"'";
+async function items(list,query){let url=L(list)+'/items?$select=*,Author/Id,Author/EMail,Author/Title,Author/Name&$expand=Author&$top=2000'+(query?'&'+query:''),out=[];
+ while(url){const j=await api(url);out.push(...(j.value||[]));const n=j['odata.nextLink'];url=n?n.replace(CFG.base,''):null;}
+ return out.map(it=>({...it,_etag:it['odata.etag']||'',_byEmail:String(it.Author?.EMail||'').toLowerCase(),_byId:it.AuthorId!=null?Number(it.AuthorId):(it.Author&&it.Author.Id!=null?Number(it.Author.Id):null),_byLogin:String(it.Author?.Name||'').split('|').pop().toLowerCase(),_by:it.Author?.Title||''}));}
+const addItem=(list,fields)=>api(L(list)+'/items',{method:'POST',body:fields});
+function mergeItem(list,it,fields){if(!it._etag)throw new Error('Versão do registro desconhecida — atualize a página.');
+ return api(L(list)+'/items('+it.Id+')',{method:'POST',body:fields,headers:{'X-HTTP-Method':'MERGE','IF-MATCH':it._etag}});}
+const fileUrl=name=>PS.cfg.sitePath+'/'+CFG.lib+'/'+name;
+async function download(name){const r=await api('/_api/web/GetFileByServerRelativeUrl('+q(fileUrl(name))+')/$value',{raw:true});return r.arrayBuffer();}
+const uploadEm=(pasta,name,buf)=>api('/_api/web/GetFolderByServerRelativeUrl('+q(PS.cfg.sitePath+'/'+CFG.lib+'/'+pasta)+')/Files/add(url='+q(name)+',overwrite=false)',{method:'POST',body:buf});
+const eIndiv=env=>String((env&&env.ARQUIVO)||'').startsWith(CFG.indiv+'/');
+/* PDF individual: 'ok' depois que o fluxo "Novo envio" grava LIBERACAO = Liberado no envio; sem isso, 'espera' nos primeiros minutos e 'atraso' depois */
+const liberacao=env=>!eIndiv(env)?'':String(env.LIBERACAO||'').trim().toLowerCase()==='liberado'?'ok':(Date.now()-new Date(env.Created).getTime())/60000<CFG.liberaMin?'espera':'atraso';
+const upload=(name,buf)=>api('/_api/web/GetFolderByServerRelativeUrl('+q(PS.cfg.sitePath+'/'+CFG.lib)+')/Files/add(url='+q(name)+',overwrite=false)',{method:'POST',body:buf});
+function logApp(e,tela){try{addItem(CFG.lists.log,{Title:new Date().toISOString(),APP:'PolySign',VERSAO:APP_VERSION,USUARIO:(DB.me&&DB.me.email)||'',TELA:tela||S.view,HTTP_STATUS:e&&e.status!=null?String(e.status):'',REQUEST_ID:(e&&e.requestId)||'',MENSAGEM:String((e&&e.message)||e).slice(0,255)}).catch(x=>console.warn('log não gravado:',x&&x.message));}catch(_){}}
 
-/* ---------------- fila de gravação / busy ---------------- */
-let busyN=0;
-function busy(on,label){busyN+=on?1:-1;if(busyN<0)busyN=0;let el=document.getElementById('busy');
-  if(busyN>0){if(!el){el=document.createElement('div');el.id='busy';document.body.appendChild(el);}el.textContent=label||'Gravando…';}
-  else if(el)el.remove();}
-const escrevendo=()=>{if(busyN>0){toast('Aguarde a gravação anterior terminar.','warn');return true;}return false;};
+/* ---------------- utilitários ---------------- */
+const low=s=>String(s||'').trim().toLowerCase();
+const dth=v=>v?new Date(v).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+const dthz=v=>v?new Date(v).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'}):'—';
+const dths=v=>v?new Date(v).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';
+async function sha256(buf){const h=await crypto.subtle.digest('SHA-256',buf);return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('');}
+function code(prefix){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=crypto.getRandomValues(new Uint8Array(12));let s='';r.forEach((b,i)=>{s+=A[b%A.length];if(i%4===3&&i<11)s+='-';});return prefix+'-'+s;}
+/* PDF completo: começa com %PDF- e termina com %%EOF. O SharePoint cria o arquivo vazio e só depois grava o conteúdo. */
+function pdfCompleto(buf){if(!buf||buf.byteLength<200)return false;const d=new TextDecoder('latin1');return d.decode(buf.slice(0,5))==='%PDF-'&&d.decode(buf.slice(Math.max(0,buf.byteLength-2048))).includes('%%EOF');}
+const isTrue=v=>v===true||v===1||/^(sim|yes|true|1)$/i.test(String(v));
+const docOf=k=>DB.docs.find(d=>d.CHAVE===k);
+const DECL_PADRAO='Declaro que li e compreendi este documento e me comprometo a cumpri-lo integralmente.';
+const temDest=e=>e.DEST_ID!=null&&e.DEST_ID!=='';
+/* destinatário = identificador da conta no SharePoint (DEST_ID). Envios antigos, sem DEST_ID, caem no e-mail/login. */
+const isMine=e=>temDest(e)?(DB.me.id!=null&&Number(e.DEST_ID)===DB.me.id):low(e.EMAIL)===DB.me.email;
+const autorDe=(s,email)=>{const e=low(email);return !!e&&(s._byEmail===e||s._byLogin===e);};
+/* assinatura só vale se foi criada pela própria conta do destinatário (autor = SharePoint) e sobre o mesmo arquivo (hash) */
+const autorOk=(s,env)=>temDest(env)?(s._byId!=null&&s._byId===Number(env.DEST_ID)):autorDe(s,env.EMAIL);
+const sigValida=(s,env)=>String(s.ENVELOPE)===String(env.Id)&&autorOk(s,env)&&low(s.HASH)===low(env.HASH);
+function sigOf(env){return DB.sigs.find(s=>sigValida(s,env))||null;}
+/* assinatura que aponta para o envio mas não foi aceita: devolve o motivo, para a gestão enxergar em vez de sumir */
+function sigRecusada(env){const s=DB.sigs.find(x=>String(x.ENVELOPE)===String(env.Id)&&!sigValida(x,env));if(!s)return '';
+ if(low(s.HASH)!==low(env.HASH))return 'o arquivo assinado é diferente do arquivo deste envio';
+ const quem=(s._by||s._byEmail||s._byLogin||'conta desconhecida')+(s._byId!=null?' (conta nº '+s._byId+')':' (sem identificador de conta)');
+ return 'foi gravada por '+quem+', e o envio é para '+(temDest(env)?'a conta nº '+Number(env.DEST_ID):(env.EMAIL||'outra pessoa'));}
+/* desfecho único: uma assinatura válida sempre prevalece sobre o cancelamento */
+const statusOf=env=>sigOf(env)?'assinado':env.STATUS==='Cancelado'?'cancelado':'pendente';
+/* cópia histórica: nome, código, tipo e declaração valem como estavam quando o envio foi criado
+   (e, depois de assinado, a declaração é a que ficou gravada na assinatura) */
+function snap(env){const d=docOf(env.DOC)||{},sg=sigOf(env),cong=env.NOME_DOC!=null&&env.NOME_DOC!=='';
+ const nome=cong?env.NOME_DOC:(d.NOME||env.DOC),codigo=cong?(env.CODIGO_DOC||env.DOC):(d.CODIGO||env.DOC),tipo=cong?(env.TIPO_DOC||''):(d.TIPO||'');
+ return {nome,codigo,tipo,CODIGO:codigo,TIPO:tipo,decl:(sg&&sg.DECLARACAO)||(cong?(env.DECLARACAO||DECL_PADRAO):(d.DECLARACAO||DECL_PADRAO))};}
+const docName=e=>snap(e).nome;
+const mine=()=>DB.envs.filter(isMine);
+/* papéis: admin (TI) vê tudo; gestor vê só as áreas liberadas para ele na 00_Acessos.
+   Isto é visibilidade — a barreira real é a permissão das listas 10_Sign_*. */
+const canManage=a=>DB.admin||(!!a&&DB.areasMinhas.has(a));
+const isGestor=()=>DB.admin||DB.areasMinhas.size>0;
+const managed=()=>DB.envs.filter(e=>canManage(e.AREA));
+const areaAtiva=k=>DB.areas.some(a=>a.CHAVE===k&&isTrue(a.ATIVO));
+const areasAtivas=()=>DB.areas.filter(a=>isTrue(a.ATIVO)&&canManage(a.CHAVE));
+const enc=encodeURIComponent;
 
-/* ---------------- ícones (família do hub; cai no PS.icon se faltar) ---------------- */
-const ICONS={
- home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/>',
- star:'<path d="m12 3 2.8 5.6 6.2.9-4.5 4.4 1.1 6.1-5.6-2.9-5.6 2.9 1.1-6.1L3 9.5l6.2-.9Z"/>',
- clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
- layers:'<path d="m3 7 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 17l9 5 9-5"/>',
- money:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 9h.01M18 15h.01"/>',
- wallet:'<path d="M20 8V5a2 2 0 0 0-2-2H6a3 3 0 0 0 0 6h14v12H6a3 3 0 0 1-3-3V6"/><path d="M20 12h-5v5h5m-2-2.5h.01"/>',
- receipt:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2ZM9 7h6m-6 4h6m-6 4h3"/>',
- alert:'<path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5m0 3h.01"/>',
- laptop:'<rect x="4" y="4" width="16" height="12" rx="1.5"/><path d="M2 20h20l-2-4H4Z"/>',
- gate:'<path d="M4 21V7l8-4 8 4v14M4 11h16M9 21v-6h6v6"/>',
- qr:'<path d="M4 8V4h4m8 0h4v4m0 8v4h-4m-8 0H4v-4"/><rect x="8" y="8" width="3" height="3" rx=".3"/><path d="M14 8h2v3m-8 3h3v2m3-2h2v2"/>',
- brain:'<path d="M12 5a3 3 0 0 0-5-1 3 3 0 0 0-3 5 4 4 0 0 0 0 7 3 3 0 0 0 5 4 3 3 0 0 0 3-1V5Zm0 0a3 3 0 0 1 5-1 3 3 0 0 1 3 5 4 4 0 0 1 0 7 3 3 0 0 1-5 4 3 3 0 0 1-3-1"/>',
- users:'<circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m3 9v-3a5 5 0 0 0-3-4"/>',
- briefcase:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V3h8v4M3 12a22 22 0 0 0 18 0m-10 1v3h2v-3"/>',
- tool:'<path d="m14 6 4 4 3-3a6 6 0 0 1-8 7L6 21a2.1 2.1 0 0 1-3-3l7-7a6 6 0 0 1 7-8Z"/>',
- leaf:'<path d="M20 3c-8 0-16 2-16 10a7 7 0 0 0 7 7c8 0 9-9 9-17ZM4 21l11-11"/>',
- folder:'<path d="M3 7V5a2 2 0 0 1 2-2h5l3 4h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
- search:'<circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 4.5 4.5"/>',
- 'arrow-up-right':'<path d="M6 18 18 6M6 6h12v12"/>',
- 'arrow-right':'<path d="M4 12h15m-6-6 6 6-6 6"/>',
- log:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2ZM9 7h6m-6 4h6"/>',
- params:'<path d="M4 7h10m4 0h2M4 12h2m4 0h10M4 17h10m4 0h2"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="17" r="2"/>',
- lock:'<rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'
-};
-const ic=n=>ICONS[n]?'<svg viewBox="0 0 24 24" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;width:18px;height:18px">'+ICONS[n]+'</svg>':PS.icon(n);
-const COLORS=[{tone:'#4564c6',tint:'#edf1fc'},{tone:'#288574',tint:'#e9f5f0'},{tone:'#8766b1',tint:'#f1edf8'},{tone:'#ad7f3d',tint:'#f9f3e7'},{tone:'#557a9d',tint:'#ebf2f8'}];
-/* icon = desenho rico local (cards); nav = nome existente no core (menu lateral) */
-function categoryMeta(cat){const n=norm(cat);
- if(n.includes('finance'))return {...COLORS[0],icon:'wallet',nav:'chart'};
- if(n.includes('gest')||n.includes('projeto'))return {...COLORS[1],icon:'briefcase',nav:'box'};
- if(n.includes('pessoa')||n.includes('human')||n==='rh')return {...COLORS[2],icon:'users',nav:'users'};
- if(n.includes('opera')||n.includes('produ')||n.includes('logist'))return {...COLORS[3],icon:'layers',nav:'truck'};
- if(n.includes('tecnol')||n==='ti')return {...COLORS[4],icon:'laptop',nav:'shield'};
- if(n.includes('esg')||n.includes('ambien'))return {...COLORS[1],icon:'leaf',nav:'leaf'};
- let h=0;for(const c of n)h=(h+c.charCodeAt(0))%COLORS.length;return {...COLORS[h],icon:'folder',nav:'grid'};}
-
-/* ---------------- estado ---------------- */
-let acct=null,UI=null;
-const S={view:'home',cat:'all',q:'',segTab:'ace',segUser:null};
-const DB={me:null,apps:[],acc:null,accState:'error',admin:false,logRows:null,par:null,parState:'error'};
-let favorites=new Set(),recents=[],storageKey='';
-function readStorage(){storageKey='polystell.hub.v2.'+((acct&&(acct.homeAccountId||acct.username))||'conta');
- let s=null;try{s=JSON.parse(localStorage.getItem(storageKey)||'null');}catch(_){}
- favorites=new Set(Array.isArray(s&&s.favorites)?s.favorites.filter(x=>typeof x==='string'):[]);
- recents=Array.isArray(s&&s.recents)?s.recents.filter(r=>r&&typeof r.k==='string'&&Number.isFinite(r.at)).slice(0,30):[];}
-function persist(){try{localStorage.setItem(storageKey,JSON.stringify({favorites:[...favorites],recents}));}catch(_){toast('O navegador não permitiu salvar preferências — valem só nesta sessão.','warn');}}
-
-/* ---------------- dados ---------------- */
-function mapApps(rows){
- return rows.map((f,i)=>({
-   id:String(f.Id),key:asText(f.CHAVE)||('id'+f.Id),
-   nome:asText(f.NOME||f.Title),pasta:asText(f.PASTA),
-   categoria:asText(f.CATEGORIA)||'Outros',desc:asText(f.DESCRICAO),
-   icone:(asText(f.ICONE)||'grid').toLowerCase(),status:asText(f.STATUS)||'Ativo',
-   acesso:norm(asText(f.ACESSO)).startsWith('por')?'lib':'geral',semChave:!asText(f.CHAVE),order:i
- })).filter(a=>a.nome&&norm(a.status)!=='inativo');
+/* ---------------- carga ---------------- */
+/* 00_Acessos: mesma leitura do hub — a pessoa é a coluna PESSOA (usuário), não o Título.
+   Devolve Title = e-mail e PESSOA = nome para o restante do app. */
+async function loadAcessos(){let url=L(CFG.lists.acessos)+'/items?$select=Id,APP,ATIVO,PESSOA/EMail,PESSOA/Title&$expand=PESSOA&$top=2000',out=[];
+ while(url){const j=await api(url);out.push(...(j.value||[]));const n=j['odata.nextLink'];url=n?n.replace(CFG.base,''):null;}
+ return out.filter(r=>r.PESSOA&&r.PESSOA.EMail).map(r=>({Id:r.Id,_etag:r['odata.etag']||'',APP:String(r.APP||'').trim(),ATIVO:!!r.ATIVO,Title:String(r.PESSOA.EMail).toLowerCase(),PESSOA:r.PESSOA.Title||r.PESSOA.EMail}));}
+async function ensureUser(email,key){const j=await api('/_api/web/ensureuser',{method:'POST',body:{logonName:key||('i:0#.f|membership|'+email)}});if(!j||j.Id==null)throw new Error('Pessoa não encontrada no SharePoint.');return j.Id;}
+async function loadAll(){
+ const me=DB.me.email;let admin=false;const minhas=new Set();
+ let acc=[];
+ try{acc=await loadAcessos();acc.filter(x=>x.ATIVO&&x.Title===me).forEach(x=>{const k=x.APP.toLowerCase();
+   if(k===CFG.adminKey)admin=true;else if(k.startsWith(CFG.areaPrefix))minhas.add(x.APP.slice(CFG.areaPrefix.length).toUpperCase());});}
+ catch(e){acc=[];console.warn('00_Acessos indisponível — administração oculta.',e.message);}
+ let areas=[],areasOk=true;
+ try{const prm=await items(CFG.lists.params,'$filter='+enc("APP eq 'PolySign'"));DB.cfg=prm.filter(p=>p.MODULO==='Config'&&p.CHAVE&&p.ATIVO!==false).map(p=>({...p,CHAVE:String(p.CHAVE).trim().toUpperCase()}));
+  areas=prm.filter(p=>p.MODULO==='Areas'&&p.CHAVE).map(p=>({...p,CHAVE:String(p.CHAVE).trim().toUpperCase(),ATIVO:p.ATIVO!==false&&!/^(nao|não|false|0)$/i.test(String(p.ATIVO))}));}catch(e){areasOk=false;DB.cfg=[];console.warn('Áreas e parâmetros indisponíveis:',e.message);}
+ const E=CFG.lists.env;
+ const envQ=admin?[items(E)]:[items(E,'$filter='+enc('EMAIL eq '+q(me))),...(DB.me.id!=null?[items(E,'$filter='+enc('DEST_ID eq '+DB.me.id))]:[]),...[...minhas].map(a=>items(E,'$filter='+enc('AREA eq '+q(a))))];
+ const [docs,sigs,...parts]=await Promise.all([items(CFG.lists.docs),items(CFG.lists.sig),...envQ]);
+ const byId=new Map();parts.flat().forEach(e=>byId.set(e.Id,e));
+ const acessos=admin?acc.filter(a=>a.APP.toLowerCase().startsWith('polysign.')).map(a=>({...a,APP:a.APP.toLowerCase()===CFG.adminKey?CFG.adminKey:CFG.areaPrefix+a.APP.slice(CFG.areaPrefix.length).toUpperCase()})):[];
+ DB.admin=admin;DB.areasMinhas=minhas;DB.areas=areas.sort((x,y)=>String(x.CHAVE).localeCompare(String(y.CHAVE)));DB.areasOk=areasOk;DB.acessos=acessos;
+ DB.docs=docs;DB.envs=[...byId.values()];DB.sigs=sigs;
 }
-async function loadCat(){DB.apps=mapApps(await getAll(CFG.lists.cat,'$top=500'));}
-async function loadAcc(){
- try{const rows=await getAll(CFG.lists.acc,'$select=Id,APP,ATIVO,PESSOA/EMail,PESSOA/Title&$expand=PESSOA&$top=2000');
-   DB.acc=rows.filter(r=>r.PESSOA&&r.PESSOA.EMail).map(r=>({Id:r.Id,app:asText(r.APP),ativo:!!r.ATIVO,email:String(r.PESSOA.EMail).toLowerCase(),nome:r.PESSOA.Title||r.PESSOA.EMail}));
-   DB.accState='ok';}
- catch(e){DB.acc=null;DB.accState='error';console.warn('00_Acessos indisponível:',e&&e.message);}
- DB.admin=!!(DB.acc&&DB.me&&DB.acc.some(r=>r.ativo&&r.email===DB.me.email&&norm(r.app)===norm(CFG.adminKey)));
-}
-const meuAcesso=k=>!!(DB.acc&&DB.me&&DB.acc.some(r=>r.ativo&&r.email===DB.me.email&&norm(r.app)===norm(k)));
-function allowed(a){if(a.acesso==='geral')return true;if(DB.admin)return true;if(DB.accState!=='ok')return false;return meuAcesso(a.key);}
-const myApps=()=>DB.apps.filter(allowed);
-const categorias=(apps=myApps())=>[...new Set(apps.map(a=>a.categoria))].sort((x,y)=>collator.compare(x,y));
+async function refresh(){if(busy)return;busy=true;UI.setSync('ok','Atualizando…');
+ try{await loadAll();UI.setNav(buildNav());draw();UI.setSync('ok','Atualizado às '+PS.fmt.hm(new Date()));}
+ catch(e){UI.setSync('bad','Falha ao atualizar');toast(e.message,'err');logApp(e,'atualizar');}
+ finally{busy=false;}}
 
 /* ---------------- navegação ---------------- */
-function buildNav(){
- const apps=myApps();
- const nav=[
-  {id:'home',label:'Visão geral',icon:'home',section:'Seu ambiente'},
-  {id:'fav',label:'Favoritos',icon:'approve',section:'Seu ambiente'},
-  {id:'rec',label:'Recentes',icon:'clock',section:'Seu ambiente'}
- ];
- categorias(apps).forEach(c=>nav.push({id:'c:'+c,label:c,icon:categoryMeta(c).nav,section:'Áreas de trabalho'}));
- nav.push({id:'seg',label:'Segurança (TI)',icon:'gear',section:'Administração',hidden:!DB.admin});
- return nav;
-}
-function navCounts(){const apps=myApps();const c={fav:apps.filter(a=>favorites.has(a.key)).length||null};
- categorias(apps).forEach(cat=>{c['c:'+cat]=apps.filter(a=>a.categoria===cat).length;});return c;}
-function onNav(id){S.view=id;S.q='';if(id.startsWith('c:'))S.cat=id.slice(2);else S.cat='all';render();}
-
-/* ---------------- telas ---------------- */
-function statusOf(a){const s=norm(a.status);
- return s==='manutencao'?{name:'Em manutenção',cls:'man',blocked:true}
-  :s==='em implantacao'?{name:'Em implantação',cls:'dep',blocked:false}
-  :{name:'Disponível',cls:'',blocked:false};}
-function appUrl(a){try{const raw=a.pasta;if(!raw)return null;const u=new URL(raw,location.origin+'/');
- if(!['https:','http:'].includes(u.protocol)||u.username||u.password)return null;return u.href;}catch(_){return null;}}
-function rememberApp(k){recents=[{k,at:Date.now()},...recents.filter(r=>r.k!==k)].slice(0,30);persist();}
-function openApp(k){const a=myApps().find(x=>x.key===k);if(!a)return;
- const st=statusOf(a);
- if(st.blocked){PS.dialog({title:'Aplicativo em manutenção',html:'<p><b>'+esc(a.nome)+'</b> está sinalizado como em manutenção no catálogo. Tente novamente mais tarde ou fale com a TI.</p>'});return;}
- const url=appUrl(a);
- if(!url){PS.dialog({title:'Endereço não configurado',html:'<p>O aplicativo <b>'+esc(a.nome)+'</b> não tem um endereço válido no catálogo. Avise a TI.</p>'});return;}
- rememberApp(k);render();window.open(url,'_blank','noopener');}
-function aicon(a){const m=categoryMeta(a.categoria);return '<span class="aicon" style="--tone:'+m.tone+';--tint:'+m.tint+'">'+ic(a.icone)+'</span>';}
-function card(a){const st=statusOf(a),fav=favorites.has(a.key);
- return '<article class="acard'+(st.blocked?' man':'')+'">'+
-  '<div class="top">'+aicon(a)+'<span class="acts"><span class="badge '+st.cls+'">'+esc(st.name)+'</span>'+
-  '<button class="starbtn" data-fav="'+esc(a.key)+'" aria-pressed="'+fav+'" title="'+(fav?'Remover dos':'Adicionar aos')+' favoritos" aria-label="'+(fav?'Remover':'Adicionar')+' '+esc(a.nome)+' '+(fav?'dos':'aos')+' favoritos">'+ic('star')+'</button></span></div>'+
-  '<h3><button data-open="'+esc(a.key)+'">'+esc(a.nome)+'</button></h3>'+
-  '<p class="desc">'+esc(a.desc||'Acesse este aplicativo pelo seu catálogo corporativo.')+'</p>'+
-  '<div class="foot"><span>'+esc(a.categoria)+'</span><b data-open="'+esc(a.key)+'">'+(st.blocked?'Indisponível':'Abrir '+ic('arrow-up-right'))+'</b></div></article>';}
-function visiveis(){let apps=myApps();
- if(S.view==='fav')apps=apps.filter(a=>favorites.has(a.key));
- if(S.view==='rec'){apps=apps.filter(a=>recents.some(r=>r.k===a.key));apps.sort((a,b)=>(recents.find(r=>r.k===b.key)||{}).at-(recents.find(r=>r.k===a.key)||{}).at);}
- if(S.cat!=='all')apps=apps.filter(a=>a.categoria===S.cat);
- const q=norm(S.q);if(q)apps=apps.filter(a=>norm(a.nome+' '+a.desc+' '+a.categoria).includes(q));
- return apps;}
-function renderHub(){
- const v=document.getElementById('view');const apps=myApps();const home=S.view==='home'&&!S.q;
- const hora=new Date().getHours();const sauda=hora<12?'Bom dia':hora<18?'Boa tarde':'Boa noite';
- const nome=(DB.me.name||'').split(/\s+/)[0]||'colaborador';
- const titulo=S.view==='fav'?'Favoritos':S.view==='rec'?'Recentes':S.cat!=='all'?S.cat:'Visão geral';
- UI.setCurrent(S.view,titulo);UI.setCounts(navCounts());
- let h='<div class="pagehead"><div><h1>'+(home?esc(sauda+', '+nome+'.'):esc(titulo))+'</h1><p>'+(home?'Um só lugar para conectar o seu dia.':'Encontre a ferramenta certa para cada tarefa.')+'</p></div>'+
-  '<span class="dateline">'+esc(new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}))+'</span></div>';
- if(DB.accState!=='ok'&&DB.apps.some(a=>a.acesso==='lib'))
-  h+='<p class="warnline">⚠ Não foi possível ler as liberações (00_Acessos) — por segurança, os aplicativos de acesso controlado ficam ocultos até recarregar. Avise a TI.</p>';
- if(home){
-  h+='<section class="hero"><svg class="wmstar" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 2 61 39 98 50 61 61 50 98 39 61 2 50 39 39Z" fill="#fff"/></svg>'+
-   '<div><div class="eyebrow">POLYSTELL APPS</div><h2>Seu trabalho, mais conectado.</h2><p>Acesse seus aplicativos, simplifique processos e encontre o que precisa para seguir em frente.</p></div>'+
-   '<div class="hstats"><div class="hstat"><span class="hico">'+ic('grid')+'</span><div><strong>'+apps.length+'</strong><small>aplicativos no seu catálogo</small></div></div>'+
-   '<div class="hstat"><span class="hico">'+ic('layers')+'</span><div><strong>'+categorias(apps).length+'</strong><small>áreas de trabalho</small></div></div></div></section>';
-  const favs=apps.filter(a=>favorites.has(a.key)).slice(0,3);
-  h+='<div class="shead">'+ic('star')+'<h2>Seus favoritos</h2></div>';
-  h+=favs.length?'<div class="favs">'+favs.map(a=>'<button class="fav" data-open="'+esc(a.key)+'">'+aicon(a)+'<span style="min-width:0"><h3>'+esc(a.nome)+'</h3><p>'+esc(a.categoria)+'</p></span><span class="go">'+ic('arrow-right')+'</span></button>').join('')+'</div>'
-   :'<div class="favempty">'+ic('star')+'<span><b>Seu dia, do seu jeito.</b> Marque a estrela de um aplicativo para deixá-lo sempre por perto.</span></div>';
- }
- const vis=visiveis();
- h+='<div class="shead">'+ic('grid')+'<h2>'+(S.q?'Resultados da busca':'Todos os aplicativos')+'</h2><span class="n">'+vis.length+'</span>'+
-  '<span class="sp"><span class="hubsearch">'+ic('search')+'<input id="hubQ" type="search" placeholder="Encontre um aplicativo..." aria-label="Buscar aplicativo" autocomplete="off"><kbd>Ctrl K</kbd></span></span></div>';
- h+='<div class="chips"><button class="chip" data-cat="all" aria-pressed="'+(S.cat==='all')+'">Todas <i>'+apps.length+'</i></button>'+
-  categorias(apps).map(c=>'<button class="chip" data-cat="'+esc(c)+'" aria-pressed="'+(S.cat===c)+'">'+esc(c)+' <i>'+apps.filter(a=>a.categoria===c).length+'</i></button>').join('')+'</div>';
- h+='<div class="agrid">'+(vis.length?vis.map(card).join(''):'<div class="emptybox">'+ic(S.q?'search':S.view==='fav'?'star':'grid')+
-  '<h3>'+(S.q?'Nenhum aplicativo encontrado':S.view==='fav'?'Seus favoritos começam aqui':S.view==='rec'?'Seu histórico ainda está vazio':'Nenhum aplicativo nesta visualização')+'</h3>'+
-  '<p>'+(S.q?'Tente outro nome, descrição ou área.':S.view==='fav'?'Marque a estrela nos aplicativos que você mais utiliza.':S.view==='rec'?'Ao abrir um aplicativo pelo portal, ele aparecerá aqui.':'Verifique os filtros ou fale com a TI sobre o seu acesso.')+'</p></div>')+'</div>';
- h+='<footer id="pfoot">'+ic('lock')+'<span>Seu catálogo é personalizado conforme o seu perfil de acesso. Precisa de um aplicativo? Fale com a TI.</span><span style="margin-left:auto;white-space:nowrap" title="build '+APP_BUILD+'">Polystell Apps · v'+APP_VERSION+'</span></footer>';
- v.innerHTML=h;
- const q=document.getElementById('hubQ');if(q){q.value=S.q;q.oninput=()=>{S.q=q.value;render(true);};}
- v.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openApp(b.dataset.open));
- v.querySelectorAll('[data-fav]').forEach(b=>b.onclick=()=>{const k=b.dataset.fav;
-   if(favorites.has(k)){favorites.delete(k);toast('Removido dos favoritos.');}else{favorites.add(k);toast('Adicionado aos favoritos.');}
-   persist();render(true);});
- v.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{S.cat=b.dataset.cat==='all'?'all':b.dataset.cat;render(true);});
+function buildNav(){return [
+ {id:'pend',label:'Para assinar',icon:'edit',section:'Meus documentos'},
+ {id:'done',label:'Assinados',icon:'approve',section:'Meus documentos'},
+ {id:'acomp',label:'Acompanhamento',icon:'chart',section:'Gestão',hidden:!isGestor()},
+ {id:'enviar',label:'Enviar para assinatura',icon:'share',section:'Gestão',hidden:!isGestor()},
+ {id:'docs',label:'Documentos',icon:'box',section:'Gestão',hidden:!isGestor()},
+ {id:'seg',label:'Segurança (TI)',icon:'gear',section:'Administração',hidden:!DB.admin}];}
+const TITLES={pend:'Para assinar',done:'Assinados',read:'Leitura e assinatura',acomp:'Acompanhamento',enviar:'Enviar para assinatura',docs:'Documentos',seg:'Segurança (TI)'};
+function onNav(id){S.gerando=false;if(S.prev)descartarPrevia();if(['acomp','enviar','docs'].includes(id)&&!isGestor())id='pend';if(id==='seg'&&!DB.admin)id='pend';S.view=id;S.envId=null;draw();}
+function head(t,p,right){return '<div class="ps-pagehead"><div><h1>'+esc(t)+'</h1>'+(p?'<p>'+esc(p)+'</p>':'')+'</div>'+(right||'')+'</div>';}
+function foot(){return '<footer class="sg-foot"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Neste aplicativo, você vê apenas os documentos enviados para você. Precisa de acesso ou de um ajuste? Fale com a TI.<span style="margin-left:auto;white-space:nowrap" title="build '+APP_BUILD+'">PolySign · v'+APP_VERSION+'</span></footer>';}
+function draw(){
+ if((['acomp','enviar','docs'].includes(S.view)&&!isGestor())||(S.view==='seg'&&!DB.admin))S.view='pend';
+ const v=S.view;UI.setCurrent(v==='read'?'pend':v,TITLES[v]);
+ const pend=mine().filter(e=>statusOf(e)==='pendente').length;
+ const cnt={pend:pend?{n:pend,alert:true}:0};
+ if(isGestor())cnt.acomp=managed().filter(e=>statusOf(e)==='pendente').length;
+ UI.setCounts(cnt);
+ const fn={pend:vPend,done:vDone,read:vRead,acomp:vAcomp,enviar:vEnviar,docs:vDocs,seg:vSeg}[v]||vPend;
+ fn(UI.page);
 }
 
-/* ---------------- Segurança (TI) — abas ---------------- */
-function renderSeg(){
- UI.setCurrent('seg','Segurança (TI)');UI.setCounts(navCounts());
- const v=document.getElementById('view');
- const TABS=[['ace','Acessos'],['par','Parâmetros'],['log','Log do sistema'],['diag','Diagnóstico']];
- v.innerHTML='<div class="pagehead"><div><h1>Segurança (TI)</h1><p>Administração do catálogo — liberações, parâmetros, log central e diagnóstico.</p></div></div>'+
-  '<div class="seg" role="tablist">'+TABS.map(t=>'<button data-st="'+t[0]+'" aria-pressed="'+(S.segTab===t[0])+'">'+t[1]+'</button>').join('')+'</div>'+
-  '<div class="panel" id="segBody"></div>'+
-  '<footer id="pfoot">'+ic('lock')+'<span>Liberar aqui controla a visibilidade no catálogo. O acesso de uso é dado pela permissão de cada aplicativo no SharePoint.</span><span style="margin-left:auto;white-space:nowrap" title="build '+APP_BUILD+'">Polystell Apps · v'+APP_VERSION+'</span></footer>';
- v.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{S.segTab=b.dataset.st;render();});
- ({ace:segAce,par:segPar,log:segLog,diag:segDiag})[S.segTab]();
+/* ---------------- minhas pendências ---------------- */
+function vPend(el){
+ const list=mine().filter(e=>statusOf(e)==='pendente').sort((a,b)=>String(a.Created).localeCompare(String(b.Created)));
+ el.innerHTML=head('Para assinar',list.length?'Leia cada documento até o fim e assine com a sua conta Microsoft.':'')+
+  (list.length?'<div class="sg-cards">'+list.map(e=>{const d=snap(e);
+   return '<article class="sg-card"><div class="tags"><span class="chip blue">'+esc(d.TIPO||'Documento')+'</span>'+(e.AREA?'<span class="chip">'+esc(e.AREA)+'</span>':'')+'<span class="chip warn dot">Aguardando sua assinatura</span></div>'+
+    '<h3>'+esc(docName(e))+'</h3><div class="meta">'+esc((d.CODIGO||e.DOC)+' · Revisão '+(e.REVISAO||'—'))+'<br>Enviado em '+esc(dth(e.Created))+(e._by?' por '+esc(e._by):'')+'</div>'+
+    '<button class="btn primary" data-open="'+e.Id+'">'+icon('edit')+'Ler e assinar</button></article>';}).join('')+'</div>'
+  :'<div class="panel"><div class="empty">'+icon('approve')+'<br><b style="font-size:15px;color:var(--ink)">Tudo em dia</b><br>Você não tem documentos aguardando assinatura.</div></div>')+foot();
+ $$('[data-open]',el).forEach(b=>b.onclick=()=>{S.envId=+b.dataset.open;S.view='read';draw();});
 }
-/* --- aba Acessos (00_Acessos) --- */
-function segAce(){
- const box=document.getElementById('segBody');
- if(DB.accState!=='ok'){box.innerHTML='<p class="warnline">⚠ Não foi possível carregar a 00_Acessos — liberações indisponíveis e aplicativos controlados ocultos. Verifique a lista (colunas APP, PESSOA, ATIVO) e a sua permissão, e clique em Atualizar.</p>';return;}
- const users={};DB.acc.forEach(r=>{const u=users[r.email]=users[r.email]||{email:r.email,nome:r.nome,itens:[]};u.itens.push(r);if(r.nome&&r.nome!==r.email)u.nome=r.nome;});
- const lista=Object.values(users).sort((a,b)=>collator.compare(a.nome,b.nome));
- if(!S.segUser||!users[S.segUser])S.segUser=lista.length?lista[0].email:null;
- const modulos=DB.apps.filter(a=>a.acesso==='lib');
- const gerais=DB.apps.filter(a=>a.acesso==='geral');
- let h='<p class="hint">Libere os módulos que cada pessoa vê no catálogo (lista 00_Acessos). Visibilidade é usabilidade — o acesso de uso continua sendo a permissão de cada aplicativo. A gravação exige Edição na 00_Acessos (TI).</p>';
- h+='<div class="split"><div>'+
-  '<div class="row" style="flex-wrap:wrap"><input type="email" id="aceEmail" placeholder="email@polystell.com.br" style="flex:1;min-width:170px" aria-label="E-mail para adicionar"><button class="btn" id="aceAdd" style="background:var(--primary);color:#fff;border-color:var(--primary)">Adicionar</button></div>'+
-  '<div class="ulist">'+(lista.length?lista.map(u=>{const ini=(u.nome||u.email).split(/\s+/).map(p=>p[0]).slice(0,2).join('').toUpperCase();
-    const n=u.itens.filter(i=>i.ativo&&norm(i.app)!==norm(CFG.adminKey)).length;
-    return '<button class="urow" data-user="'+esc(u.email)+'" aria-pressed="'+(S.segUser===u.email)+'"><span class="uav">'+esc(ini)+'</span><span style="min-width:0"><h4>'+esc(u.nome)+'</h4><p>'+esc(u.email)+'</p></span><span class="n">'+n+'</span></button>';}).join('')
-   :'<p class="empty">Ninguém liberado ainda — adicione a primeira pessoa pelo e-mail.</p>')+'</div></div>';
- const u=S.segUser?users[S.segUser]:null;
- if(u){
-  const tem=k=>u.itens.some(i=>i.ativo&&norm(i.app)===norm(k));
-  h+='<div><div class="row"><div><h4 style="font-size:15px;font-weight:650;margin:0">'+esc(u.nome)+'</h4><span class="detline">'+esc(u.email)+'</span></div>'+
-   '<span class="chipk c-ok">'+u.itens.filter(i=>i.ativo&&norm(i.app)!==norm(CFG.adminKey)).length+' módulo(s) liberado(s)</span></div>';
-  h+='<p class="mlab">Liberados por pessoa</p>';
-  h+=modulos.length?modulos.map(a=>'<div class="mrow">'+aicon(a)+'<span style="min-width:0"><h4>'+esc(a.nome)+'</h4><small>'+esc(a.categoria)+(a.semChave?' · ⚠ sem CHAVE no catálogo':'')+'</small></span><button class="tg" data-mod="'+esc(a.key)+'" aria-pressed="'+tem(a.key)+'" aria-label="'+esc(a.nome)+' para '+esc(u.email)+'"'+(a.semChave?' disabled':'')+'></button></div>').join('')
-   :'<p class="empty">Nenhum app marcado como "Por liberação" no catálogo (coluna ACESSO).</p>';
-  h+='<p class="mlab">Administração</p>'+
-   '<div class="mrow"><span class="aicon" style="--tone:#B81F46;--tint:#FBE4EA">'+ic('gear')+'</span><span style="min-width:0"><h4>Administração do Hub</h4><small>vê a Segurança (TI) e todos os apps · chave '+esc(CFG.adminKey)+'</small></span><button class="tg" data-mod="'+esc(CFG.adminKey)+'" aria-pressed="'+tem(CFG.adminKey)+'" aria-label="Administração do Hub para '+esc(u.email)+'"></button></div>';
-  h+='<p class="mlab">Acesso geral (sempre visível)</p>';
-  h+=gerais.length?gerais.map(a=>'<div class="mrow">'+aicon(a)+'<span style="min-width:0"><h4>'+esc(a.nome)+'</h4><small>'+esc(a.categoria)+'</small></span><span class="locktxt">'+ic('lock')+'definido no catálogo</span></div>').join(''):'<p class="empty">Nenhum app de acesso geral.</p>';
-  h+='</div>';
- }else h+='<div><p class="empty">Selecione ou adicione uma pessoa.</p></div>';
- h+='</div>';
- box.innerHTML=h;
- box.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>{S.segUser=b.dataset.user;render();});
- box.querySelectorAll('[data-mod]').forEach(b=>b.onclick=async()=>{
-  if(escrevendo())return;
-  const k=b.dataset.mod,on=b.getAttribute('aria-pressed')==='true';
-  if(norm(k)===norm(CFG.adminKey)&&on&&S.segUser===DB.me.email){toast('Você não pode remover a sua própria administração do Hub.','warn');return;}
-  const reg=DB.acc.find(r=>r.email===S.segUser&&norm(r.app)===norm(k));
-  busy(true);
-  try{
-   if(on){if(reg){await mergeItem(CFG.lists.acc,reg.Id,{ATIVO:false});reg.ativo=false;}toast('Liberação removida.');}
-   else if(reg){await mergeItem(CFG.lists.acc,reg.Id,{ATIVO:true});reg.ativo=true;toast('Liberação reativada.');}
-   else{const uid=await ensureUser(S.segUser);
-    const j=await addItem(CFG.lists.acc,{Title:S.segUser,APP:k,ATIVO:true,PESSOAId:uid});
-    DB.acc.push({Id:j.Id,app:k,ativo:true,email:S.segUser,nome:(DB.acc.find(r=>r.email===S.segUser)||{}).nome||S.segUser});toast('Módulo liberado.');}
-  }catch(e){logApp(e,'seg');toast(e&&e.status===412?'Alguém alterou este registro ao mesmo tempo que você — recarregando.':'Não foi possível gravar: '+String((e&&e.message)||e).split('\n')[0],'err');
-   try{await loadAcc();}catch(_){}}
-  finally{busy(false);}
-  if(UI)UI.setNav(buildNav());render();
- });
- const add=document.getElementById('aceAdd');
- if(add)add.onclick=()=>{
-  const em=String(document.getElementById('aceEmail').value||'').trim().toLowerCase();
-  if(!em||em.indexOf('@')<1||em.indexOf('.')<0){toast('Informe um e-mail corporativo válido.','warn');return;}
-  if(!DB.acc.some(r=>r.email===em))DB.acc.push({Id:0,app:'',ativo:false,email:em,nome:em});
-  S.segUser=em;render();toast('Agora ligue os módulos da pessoa — cada liberação grava na hora.');
- };
-}
-/* --- aba Parâmetros (00_Parametros_Apps, APP='Hub') --- */
-function segPar(){
- const box=document.getElementById('segBody');
- const paint=()=>{
-  if(DB.parState!=='ok'){box.innerHTML='<p class="warnline">⚠ Não foi possível ler a 00_Parametros_Apps — confira a lista e a sua permissão de Leitura.</p>';return;}
-  const rows=DB.par.filter(r=>norm(asText(r.APP))==='hub');
-  box.innerHTML='<p class="hint">Parâmetros do Hub na lista central 00_Parametros_Apps (APP = "Hub"). O Hub ainda não tem parâmetros de comportamento — quando tiver, aparecem e são editados aqui, no mesmo padrão dos demais apps.</p>'+
-   (rows.length?'<div class="gridwrap"><table class="simple"><thead><tr><th>Módulo</th><th>Chave</th><th>Valor</th><th style="width:90px">Ativo</th><th>Descrição</th></tr></thead><tbody>'+
-    rows.map(r=>'<tr><td>'+esc(asText(r.MODULO))+'</td><td><span class="sub code" style="margin:0">'+esc(asText(r.CHAVE))+'</span></td><td><b>'+esc(asText(r.VALOR))+'</b></td><td><span class="chipk '+(r.ATIVO?'c-ok':'c-draft')+'">'+(r.ATIVO?'Sim':'Não')+'</span></td><td class="muted">'+esc(asText(r.DESCRICAO))+'</td></tr>').join('')+'</tbody></table></div>'
-   :'<p class="empty">Nenhum parâmetro gravado para o Hub.</p>');
- };
- if(DB.par===null&&DB.parState==='error'){
-  box.innerHTML='<p class="hint">Carregando…</p>';
-  getAll(CFG.lists.par,'$top=500').then(r=>{DB.par=r;DB.parState='ok';paint();}).catch(e=>{DB.par=null;DB.parState='error';console.warn(e&&e.message);paint();});
- }else paint();
-}
-/* --- aba Log do sistema (00_Log_Apps, central) --- */
-function segLog(){
- const box=document.getElementById('segBody');
- box.innerHTML='<div class="row"><b style="font-size:13px">Log central dos aplicativos</b><span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="segLogApp" aria-label="Filtrar por aplicativo"><option value="">Todos os apps</option></select><input type="text" id="segLogQ" placeholder="Filtrar registros…" style="width:220px" aria-label="Filtrar registros"><button class="btn" id="segLogR">Atualizar</button></span></div>'+
-  '<p class="hint">Últimos 100 registros técnicos da 00_Log_Apps — gravados pelos próprios aplicativos em falhas (sem token e sem dados de negócio). Somente leitura.</p><div id="segLogOut"><p class="hint">Carregando registros…</p></div>';
- const out=document.getElementById('segLogOut'),q=document.getElementById('segLogQ'),selApp=document.getElementById('segLogApp');
- const fmt=t=>{const d=new Date(t);return isFinite(d)?d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):String(t||'');};
- const paint=()=>{
-  const f=(q.value||'').trim().toLowerCase(),ap=selApp.value;
-  const rows=(DB.logRows||[]).filter(r=>(!ap||asText(r.APP)===ap)&&(!f||JSON.stringify(r).toLowerCase().includes(f)));
-  out.innerHTML=rows.length
-   ?'<div class="gridwrap"><table class="simple"><thead><tr><th style="width:135px">Quando</th><th style="width:120px">App</th><th style="width:210px">Usuário</th><th style="width:90px">Tela</th><th style="width:60px">HTTP</th><th>Mensagem</th></tr></thead><tbody>'+
-    rows.map(r=>'<tr><td>'+fmt(r.Title)+'<span class="detline">v'+esc(asText(r.VERSAO))+'</span></td><td>'+esc(asText(r.APP))+'</td><td>'+esc(asText(r.USUARIO))+'</td><td>'+esc(asText(r.TELA))+'</td><td>'+esc(asText(r.HTTP_STATUS))+'</td><td>'+esc(asText(r.MENSAGEM))+(r.REQUEST_ID?'<span class="detline sub code">req '+esc(asText(r.REQUEST_ID))+'</span>':'')+'</td></tr>').join('')+'</tbody></table></div>'
-   :(DB.logRows?'<p class="empty">Nenhum registro'+((f||ap)?' para o filtro':'')+' — bom sinal.</p>':'');
-  const apps=[...new Set((DB.logRows||[]).map(r=>asText(r.APP)).filter(Boolean))].sort();
-  if(selApp.options.length<=1)apps.forEach(a=>{const o=document.createElement('option');o.value=a;o.textContent=a;selApp.appendChild(o);});
- };
- const load=async(force)=>{
-  if(DB.logRows&&!force){paint();return;}
-  out.innerHTML='<p class="hint">Carregando registros…</p>';
-  try{const j=await sp("web/lists/getbytitle('"+encodeURIComponent(CFG.lists.log)+"')/items?$select=Id,Title,APP,VERSAO,USUARIO,TELA,HTTP_STATUS,REQUEST_ID,MENSAGEM&$orderby=Id desc&$top=100");
-   DB.logRows=(j&&j.value)||[];paint();}
-  catch(e){out.innerHTML='<p class="warnline">Não foi possível ler a 00_Log_Apps'+(e&&e.status?' (HTTP '+e.status+')':'')+' — confira se a lista existe e se você tem Leitura nela.</p>';}
- };
- q.oninput=paint;selApp.onchange=paint;document.getElementById('segLogR').onclick=()=>{DB.logRows=null;load(true);};
- load(false);
-}
-/* --- aba Diagnóstico --- */
-async function diagAmbiente(){
- const out=[];const ok=(n,d)=>out.push([n,true,d||'']);const bad=(n,d)=>out.push([n,false,d||'']);
- out.push(['Aplicativo',true,'Polystell Apps v'+APP_VERSION+' · build '+APP_BUILD]);
- out.push(['Core compartilhado',!!(PS&&PS.auth&&PS.mount&&PS.sprest&&PS.screens),'PS '+(PS?'carregado':'ausente')+' (auth · mount · sprest · telas)']);
- out.push(['Usuário',!!DB.me,(DB.me?DB.me.email:'—')+(DB.admin?' · Administração do Hub':'')]);
- for(const [nome,lista] of [['Catálogo (00_Catalogo_Apps)',CFG.lists.cat],['Liberações (00_Acessos)',CFG.lists.acc],['Log central (00_Log_Apps)',CFG.lists.log],['Parâmetros (00_Parametros_Apps)',CFG.lists.par]]){
-  try{await getAll(lista,'$select=Id&$top=1');ok(nome,'leitura OK');}catch(e){bad(nome,e&&e.status?'HTTP '+e.status:String((e&&e.message)||e).split('\n')[0]);}
- }
- try{const j=await sp("web/lists/getbytitle('"+encodeURIComponent(CFG.lists.cat)+"')/fields?$filter=InternalName eq 'CHAVE'&$select=Required,EnforceUniqueValues");
-  const f=(j&&j.value&&j.value[0])||null;
-  if(f&&f.Required&&f.EnforceUniqueValues)ok('CHAVE no catálogo','obrigatória · exclusiva');
-  else if(f)bad('CHAVE no catálogo','Obrigatória='+(f.Required?'Sim':'Não')+' · Exclusiva='+(f.EnforceUniqueValues?'Sim':'Não')+' — configure na coluna');
-  else bad('CHAVE no catálogo','coluna não encontrada — crie CHAVE (texto, obrigatória, valores exclusivos)');
- }catch(e){bad('CHAVE no catálogo',e&&e.status?'HTTP '+e.status:'');}
- const semChave=DB.apps.filter(a=>a.semChave);
- out.push(['Apps com CHAVE preenchida',semChave.length===0,semChave.length?('faltando em: '+semChave.map(a=>a.nome).join(', ')):(DB.apps.length+' app(s) OK')]);
- out.push(['Estado das liberações',DB.accState==='ok',DB.accState==='ok'?((DB.acc||[]).length+' registro(s)'):'não carregadas — apps controlados ocultos']);
- return out;
-}
-function segDiag(){
- const box=document.getElementById('segBody');
- box.innerHTML='<div class="row"><b style="font-size:13px">Diagnóstico do ambiente</b><button class="btn" id="btnDiag">Verificar ambiente</button></div>'+
-  '<p class="hint">Verificação somente leitura — versão, core, listas centrais e integridade do catálogo. É o teste pré-Go-Live e o primeiro passo de qualquer suporte.</p><div id="segDiagOut"></div>';
- const dg=document.getElementById('btnDiag');
- dg.onclick=async()=>{
-  const outEl=document.getElementById('segDiagOut');
-  dg.disabled=true;outEl.innerHTML='<p class="hint">Verificando… (somente leitura)</p>';
-  try{const res=await diagAmbiente();
-   outEl.innerHTML='<div class="gridwrap"><table class="simple"><thead><tr><th>Verificação</th><th style="width:110px">Resultado</th><th>Detalhe</th></tr></thead><tbody>'+res.map(r=>'<tr><td>'+esc(r[0])+'</td><td><span class="chipk '+(r[1]?'c-ok':'c-bad')+'">'+(r[1]?'OK':'Falhou')+'</span></td><td class="muted">'+esc(r[2]||'')+'</td></tr>').join('')+'</tbody></table></div>';}
-  catch(e){outEl.innerHTML='<p class="warnline">Não foi possível concluir a verificação: '+esc(String((e&&e.message)||e).split('\n')[0])+'</p>';}
-  dg.disabled=false;
- };
+function vDone(el){
+ const list=mine().filter(e=>statusOf(e)==='assinado').sort((a,b)=>String(sigOf(b).Created).localeCompare(String(sigOf(a).Created)));
+ el.innerHTML=head('Assinados','Seus documentos assinados e os comprovantes.')+'<div class="panel">'+
+  (list.length?'<div class="rows">'+list.map(e=>{const s=sigOf(e),d=snap(e);
+   return '<div class="row"><div class="main"><div class="t">'+esc(docName(e))+'</div><div class="meta">'+esc((d.CODIGO||e.DOC)+' · Revisão '+(e.REVISAO||'—'))+' · Assinado em '+esc(dth(s.Created))+'</div></div>'+
+   '<div class="act"><span class="chip ok dot">Assinado</span><button class="btn sm" data-view="'+e.Id+'">Ver documento</button><button class="btn sm" data-comp="'+e.Id+'">Comprovante</button></div></div>';}).join('')+'</div>'
+  :'<div class="empty">Nenhum documento assinado ainda.</div>')+'</div>'+foot();
+ $$('[data-comp]',el).forEach(b=>b.onclick=()=>comprovante(DB.envs.find(e=>e.Id===+b.dataset.comp)));
+ $$('[data-view]',el).forEach(b=>b.onclick=()=>{S.envId=+b.dataset.view;S.view='read';draw();});
 }
 
-/* ---------------- render / boot ---------------- */
-function render(keepFocus){
- const q=keepFocus&&document.getElementById('hubQ')===document.activeElement;
- if(S.view==='seg'&&!DB.admin)S.view='home';
- if(S.view==='seg')renderSeg();else renderHub();
- if(q){const el=document.getElementById('hubQ');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}}
-}
-async function refreshData(){
- UI.setSync('ok','Atualizando…');
- try{await loadCat();await loadAcc();DB.logRows=null;DB.par=null;DB.parState='error';
-  UI.setNav(buildNav());UI.setSync('ok','Atualizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}));}
- catch(e){logApp(e,'refresh');UI.setSync('bad','Falha ao atualizar');toast('Não foi possível atualizar: '+String((e&&e.message)||e).split('\n')[0],'err');}
- render();
-}
-async function start(){
- PS.screens.loading('Preparando seu ambiente de trabalho…');
+/* ---------------- leitura e assinatura ---------------- */
+let pdfReady=null,pdfjs=null;
+function loadPdfJs(){if(!pdfReady)pdfReady=import(CFG.pdfjs).then(m=>{if(!m||!m.getDocument)throw new Error('Leitor de PDF não carregou.');m.GlobalWorkerOptions.workerSrc=CFG.pdfWorker;pdfjs=m;}).catch(e=>{pdfReady=null;throw e;});return pdfReady;}
+async function vRead(el){
+ const env=DB.envs.find(e=>e.Id===S.envId);
+ if(!env||(!isMine(env)&&!canManage(env.AREA))){S.view='pend';draw();return;}
+ const d=snap(env),st=statusOf(env),own=isMine(env),canSign=own&&st==='pendente';
+ const decl=d.decl;
+ el.innerHTML=head(docName(env),(d.codigo||env.DOC)+' · Revisão '+(env.REVISAO||'—'),'<button class="btn" id="sg-back">'+icon('back')+'Voltar</button>')+
+  '<div class="sg-read"><div class="sg-doc" id="sg-doc" tabindex="0" aria-label="Documento"><div class="wait">Abrindo o documento…</div></div>'+
+  '<aside class="sg-sideb"><div class="panel"><div class="panel-h">'+icon('shield')+'<h2>Assinatura</h2></div>'+
+   '<div id="sg-integ" class="detail">Conferindo a integridade do arquivo…</div>'+
+   '<div class="sg-bar"><i id="sg-prog"></i></div><div class="detail" id="sg-pg">&nbsp;</div>'+
+   (canSign?'<div class="sg-decl">'+esc(decl)+'</div><label class="sg-chk"><input type="checkbox" id="sg-ok" disabled><span>Li e concordo com o documento</span></label>'+
+    '<button class="btn primary block" id="sg-sign" disabled>'+icon('edit')+'Assinar documento</button><div class="detail" id="sg-hint" style="margin-top:10px">Role o documento até o fim para liberar a assinatura.</div>'
+   :st==='assinado'?'<div class="banner ok" style="margin-top:12px">'+icon('check')+'<span>Assinado em '+esc(dth(sigOf(env).Created))+'</span></div><button class="btn block" id="sg-comp">Ver comprovante</button>'
+   :'<div class="banner info" style="margin-top:12px"><span>'+(st==='cancelado'?'Este envio foi cancelado.':'Aguardando a assinatura de '+esc(env.PESSOA||env.EMAIL)+'.')+'</span></div>')+
+  '</div></aside></div>'+foot();
+ $('#sg-back').onclick=()=>{S.view=own?(st==='assinado'?'done':'pend'):'acomp';S.envId=null;draw();};
+ const cb=$('#sg-comp');if(cb)cb.onclick=()=>comprovante(env);
+ const box=$('#sg-doc'),integ=$('#sg-integ');let ended=false,total=0,rendered=0;
+ const still=()=>S.view==='read'&&S.envId===env.Id&&document.body.contains(box);
+ const upd=()=>{const ok=$('#sg-ok'),bt=$('#sg-sign');if(!ok)return;ok.disabled=!ended;bt.disabled=!(ended&&ok.checked);if(ended)$('#sg-hint').textContent=ok.checked?'Ao assinar, ficam registrados seu nome, sua conta, a data e a hora.':'Marque a caixa acima para liberar o botão.';};
+ const onScroll=()=>{if(!total)return;const max=box.scrollHeight-box.clientHeight,p=max>0?box.scrollTop/max:1;
+  $('#sg-prog').style.width=Math.round(Math.min(1,p)*100)+'%';$('#sg-pg').textContent='Página '+Math.min(total,Math.max(1,Math.ceil(p*total)||1))+' de '+total;
+  if(rendered===total&&(max<=0||box.scrollTop>=max-48)&&!ended){ended=true;upd();}};
+ box.addEventListener('scroll',onScroll,{passive:true});
+ const ok=$('#sg-ok');if(ok){ok.onchange=upd;$('#sg-sign').onclick=()=>assinar(env,d,decl);}
  try{
-  DB.me={email:String(acct.username||'').toLowerCase(),name:acct.name||acct.username};
-  readStorage();
-  await loadCat();
-  await loadAcc();
-  UI=PS.mount({app:'Hub',nav:buildNav(),current:S.view,onNav,account:acct});
+  if(!env.ARQUIVO||!env.HASH)throw new Error('Envelope sem arquivo ou sem código de integridade.');
+  const [buf]=await Promise.all([download(env.ARQUIVO),loadPdfJs()]);if(!still())return;
+  const h=await sha256(buf);
+  if(h!==low(env.HASH)){box.innerHTML='<div class="wait">O arquivo não confere com o que foi enviado para assinatura.<br>Avise a TI.</div>';integ.innerHTML='<span class="chip err dot">Integridade não confirmada</span>';logApp(new Error('Hash divergente no envelope '+env.Id),'read');return;}
+  integ.innerHTML='<span class="chip ok dot">Arquivo íntegro</span><div class="sg-mono" style="margin-top:6px;color:var(--muted)" title="SHA-256 do arquivo">'+esc(h.slice(0,16)+'…'+h.slice(-8))+'</div>';
+  /* isEvalSupported:false = sem execução de código vindo do PDF (defesa adicional à versão corrigida do leitor) */
+  const pdf=await pdfjs.getDocument({data:new Uint8Array(buf.slice(0)),isEvalSupported:false}).promise;if(!still())return;
+  total=pdf.numPages;box.innerHTML='';const padX=parseFloat(getComputedStyle(box).paddingLeft)*2||0,w=Math.min(900,box.clientWidth-padX-4),dpr=Math.min(2,window.devicePixelRatio||1);
+  for(let n=1;n<=total;n++){const pg=await pdf.getPage(n);if(!still())return;const vp0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:w/vp0.width*dpr});
+   const c=document.createElement('canvas');c.width=Math.floor(vp.width);c.height=Math.floor(vp.height);c.style.width=Math.floor(vp.width/dpr)+'px';box.appendChild(c);
+   await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;rendered=n;onScroll();}
+ }catch(e){if(!still())return;integ.textContent='';
+  /* PDF individual: até o fluxo liberar o arquivo para o destinatário, o SharePoint responde como se ele não existisse */
+  if(eIndiv(env)&&own&&(e.status===403||e.status===404)&&liberacao(env)!=='ok'){const at=liberacao(env)==='atraso';
+   box.innerHTML='<div class="wait">'+(at?'A liberação deste documento está demorando mais que o normal.<br>Avise a TI.':'Este documento ainda está sendo liberado para você.<br>Tente de novo em alguns minutos.')+'</div>';if(at)logApp(new Error('PDF individual do envio '+env.Id+' sem liberação'),'read');return;}
+  box.innerHTML='<div class="wait">Não foi possível abrir o documento.<br>'+esc(e.message||'')+'</div>';logApp(e,'read');}
+}
+async function assinar(env,d,decl){
+ const r=await dialog({title:'Confirmar assinatura',html:'<p>Você está assinando eletronicamente:</p><dl class="sg-kv"><dt>Documento</dt><dd>'+esc(docName(env))+'</dd><dt>Revisão</dt><dd>'+esc(env.REVISAO||'—')+'</dd><dt>Assinante</dt><dd>'+esc(DB.me.name)+'<br><span style="font-weight:500;color:var(--muted)">'+esc(DB.me.email)+'</span></dd></dl>',
+  actions:[{label:'Cancelar',value:false},{label:'Assinar',kind:'primary',onClick:async()=>{
+   try{
+    /* defesa dupla: revalida no servidor antes de gravar */
+    const [fresh]=await items(CFG.lists.env,'$filter='+encodeURIComponent('Id eq '+env.Id));
+    if(!fresh||fresh.STATUS==='Cancelado'||!isMine(fresh)||low(fresh.HASH)!==low(env.HASH)){toast('Este envio não está mais disponível para assinatura.','err');return false;}
+    const ja=await items(CFG.lists.sig,'$filter='+encodeURIComponent('ENVELOPE eq '+q(String(env.Id))));
+    if(ja.some(s=>sigValida(s,fresh))){return true;}
+    await addItem(CFG.lists.sig,{CODIGO_VERIFICACAO:code('PS'),ENVELOPE:String(env.Id),DOC:env.DOC,REVISAO:String(env.REVISAO||''),HASH:env.HASH,NOME:DB.me.name,EMAIL:DB.me.email,METODO:'Conta Microsoft 365',DECLARACAO:decl,DISPOSITIVO:navigator.userAgent.slice(0,255)});
+    return true;
+   }catch(e){logApp(e,'assinar');toast(e.uncertain?'Sem confirmação do servidor. Vamos conferir se a assinatura foi registrada.':e.message,'err');return e.uncertain?'check':false;}
+  }}]});
+ if(!r)return;
+ await refresh();const e2=DB.envs.find(x=>x.Id===env.Id);
+ if(e2&&sigOf(e2)){S.view='done';S.envId=null;draw();toast('Documento assinado.');comprovante(e2);}
+ else if(r==='check')toast('A assinatura não foi registrada. Tente novamente.','err');
+}
+function compRows(env){const s=sigOf(env),d=snap(env);
+ return [['Documento',d.nome],['Código · Revisão',d.codigo+' · '+(env.REVISAO||'—')],['Assinado por',s.NOME||env.PESSOA],['Conta',s._byEmail||s._byLogin||s.EMAIL||''],['Data e hora',dthz(s.Created)],['Método',s.METODO||'—'],
+  ['Declaração aceita',d.decl],['Envio',(env.CODIGO_ENVIO||'nº '+env.Id)+' · enviado em '+dth(env.Created)+(env._by?' por '+env._by:'')],['Código de verificação',s.CODIGO_VERIFICACAO],['Integridade (SHA-256)',s.HASH]];}
+const NOTA_COMP='Assinatura eletrônica realizada com autenticação pela conta corporativa Microsoft 365 do assinante. A autoria, a data e a hora são registradas pelo SharePoint da Polystell. O código de integridade identifica exatamente o arquivo que foi lido e assinado.';
+function baixar(bytes,nome){const u=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})),a=document.createElement('a');a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);}
+const nomeArq=(env,d,suf)=>(d.codigo||env.DOC).replace(/[^A-Za-z0-9_-]/g,'_')+'_R'+String(env.REVISAO||'').replace(/[^A-Za-z0-9]/g,'')+(suf||'')+'.pdf';
+async function originalConferido(env){const buf=await download(env.ARQUIVO);if(await sha256(buf)!==low(env.HASH))throw new Error('O arquivo guardado não confere com o que foi assinado. Avise a TI.');return buf;}
+let pdfLibReady=null;
+function loadPdfLib(){if(!pdfLibReady)pdfLibReady=PS.loadScript(CFG.pdflib).then(()=>{if(!window.PDFLib)throw new Error('Gerador de PDF não carregou.');}).catch(e=>{pdfLibReady=null;throw e;});return pdfLibReady;}
+/* as fontes padrão do PDF só têm Latin-1: troca o que estiver fora disso */
+const lat=t=>String(t==null?'':t).replace(/[–—]/g,'-').replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/…/g,'...').replace(/[^\x20-\x7e\xa0-\xff]/g,' ');
+function quebra(t,font,size,max){const out=[];let cur='';
+ for(const w of lat(t).split(/\s+/)){let p=w;
+  while(font.widthOfTextAtSize(p,size)>max){let i=p.length;while(i>1&&font.widthOfTextAtSize(p.slice(0,i),size)>max)i--;if(cur){out.push(cur);cur='';}out.push(p.slice(0,i));p=p.slice(i);}
+  const t2=cur?cur+' '+p:p;if(font.widthOfTextAtSize(t2,size)>max){out.push(cur);cur=p;}else cur=t2;}
+ if(cur)out.push(cur);return out;}
+/* cópia assinada: páginas originais com a marca da assinatura na margem + página de comprovante.
+   É gerada na hora a partir do original conferido pelo hash; a prova continua sendo o original + os registros. */
+async function pdfAssinado(env){
+ const s=sigOf(env);if(!s)throw new Error('Este envio não tem assinatura reconhecida.');
+ const d=snap(env),buf=await originalConferido(env);await loadPdfLib();
+ const {PDFDocument,StandardFonts,rgb,degrees}=PDFLib;
+ let pdf;try{pdf=await PDFDocument.load(buf);}catch(e){throw new Error('Não foi possível gerar a cópia assinada deste PDF. Baixe o original e o comprovante.');}
+ const f=await pdf.embedFont(StandardFonts.Helvetica),fb=await pdf.embedFont(StandardFonts.HelveticaBold),fm=await pdf.embedFont(StandardFonts.Courier);
+ const cinza=rgb(.36,.38,.44),tinta=rgb(.12,.13,.17),pages=pdf.getPages(),n=pages.length,rows=compRows(env);
+ const l1=lat('Assinado eletronicamente por '+(s.NOME||env.PESSOA)+' ('+(s._byEmail||s._byLogin||s.EMAIL||'')+') em '+dthz(s.Created)+' · PolySign '+s.CODIGO_VERIFICACAO);
+ const l2=lat(d.codigo+' rev. '+(env.REVISAO||'-')+' · SHA-256 do original: '+s.HASH);
+ pages.forEach((p,i)=>{const w=p.getWidth(),h=p.getHeight(),sz=Math.max(5,Math.min(6.5,(h-48)/Math.max(1,f.widthOfTextAtSize(l1+' · pág. 00/00',1))));
+  p.drawText(l1+' · pág. '+(i+1)+'/'+n,{x:w-15,y:24,size:sz,font:f,color:cinza,rotate:degrees(90)});
+  p.drawText(l2,{x:w-7,y:24,size:sz,font:f,color:cinza,rotate:degrees(90)});});
+ /* o comprovante continua em outra página quando não cabe (declarações longas) */
+ let pg=pdf.addPage([595.28,841.89]),y=770;const cabe=h=>{if(y-h<56){pg=pdf.addPage([595.28,841.89]);y=785;}};
+ pg.drawText(lat('Comprovante de assinatura eletrônica'),{x:56,y,size:17,font:fb,color:rgb(.05,.1,.25)});y-=20;
+ pg.drawText(lat('PolySign · Polystell do Brasil'),{x:56,y,size:10,font:f,color:cinza});y-=14;
+ pg.drawLine({start:{x:56,y},end:{x:539,y},thickness:.7,color:rgb(.84,.85,.88)});y-=28;
+ rows.forEach((r,i)=>{const mono=i>=rows.length-2,font=mono?fm:fb,size=mono?9.5:10.5,ls=quebra(r[1],font,size,339);
+  cabe(15);pg.drawText(lat(r[0]),{x:56,y,size:9.5,font:f,color:cinza});
+  (ls.length?ls:['']).forEach((ln,k)=>{if(k)cabe(15);pg.drawText(ln,{x:200,y,size,font,color:tinta});y-=15;});y-=8;});
+ cabe(40);y-=6;pg.drawLine({start:{x:56,y},end:{x:539,y},thickness:.7,color:rgb(.84,.85,.88)});y-=18;
+ quebra(NOTA_COMP+' Este arquivo é uma cópia do documento original com a marca da assinatura em cada página; o original, identificado pelo código de integridade acima, permanece guardado no PolySign.',f,8.5,483).forEach(ln=>{cabe(12.5);pg.drawText(ln,{x:56,y,size:8.5,font:f,color:cinza});y-=12.5;});
+ pdf.setTitle(lat(d.nome+' — assinado por '+(s.NOME||env.PESSOA)));pdf.setSubject(lat('PolySign '+s.CODIGO_VERIFICACAO));pdf.setProducer('PolySign');
+ return {bytes:await pdf.save(),nome:nomeArq(env,d,'_assinado_'+lat(s.NOME||env.PESSOA).trim().replace(/[^A-Za-z0-9]+/g,'_'))};
+}
+function comprovante(env){
+ const s=sigOf(env);if(!s)return;const d=snap(env),rows=compRows(env);
+ const dl=mono=>rows.map((r,i)=>'<dt>'+esc(r[0])+'</dt><dd'+(mono&&i>=rows.length-2?' class="sg-mono"':'')+'>'+esc(r[1])+'</dd>').join('');
+ const tentar=fn=>async dlg=>{const bs=$$('.btn',dlg);bs.forEach(b=>b.disabled=true);try{await fn();}catch(e){logApp(e,'comprovante');toast(e.message,'err');}finally{bs.forEach(b=>b.disabled=false);}return false;};
+ dialog({title:'Comprovante de assinatura',html:'<dl class="sg-kv">'+dl(true)+'</dl>',actions:[{label:'Imprimir',onClick:()=>{
+   let p=$('#sg-print');if(!p){p=document.createElement('div');p.id='sg-print';document.body.appendChild(p);}
+   p.innerHTML='<h1>Comprovante de assinatura eletrônica</h1><p>PolySign · Polystell do Brasil</p><dl>'+dl(false)+'</dl><div class="fine">'+esc(NOTA_COMP)+'</div>';
+   window.print();return false;}},
+  ...(canManage(env.AREA)||param('BAIXAR_ORIGINAL')?[{label:'Baixar original',onClick:tentar(async()=>baixar(await originalConferido(env),nomeArq(env,d)))}]:[]),
+  {label:'Baixar assinado',onClick:tentar(async()=>{const r=await pdfAssinado(env);baixar(r.bytes,r.nome);})},
+  {label:'Fechar',kind:'primary',value:null}]});
+}
+
+/* ---------------- administração: acompanhamento ---------------- */
+function vAcomp(el){
+ const base=managed(),docsM=DB.docs.filter(d=>canManage(d.AREA));if(S.doc&&!docsM.some(d=>d.CHAVE===S.doc))S.doc='';
+ const all=base.filter(e=>statusOf(e)!=='cancelado'&&(!S.doc||e.DOC===S.doc));
+ const ass=all.filter(e=>statusOf(e)==='assinado').length,pen=all.length-ass;
+ const b=PS.norm(S.busca);
+ const list=base.filter(e=>(!S.doc||e.DOC===S.doc)&&(S.filtro==='todos'?statusOf(e)!=='cancelado':statusOf(e)===S.filtro)&&(!b||PS.norm((e.PESSOA||'')+' '+(e.EMAIL||'')+' '+(e.CODIGO_ENVIO||'')+' '+((sigOf(e)||{}).CODIGO_VERIFICACAO||'')).includes(b)))
+  .sort((a,c)=>statusOf(a).localeCompare(statusOf(c))*-1||PS.norm(a.PESSOA).localeCompare(PS.norm(c.PESSOA)));
+ el.innerHTML=head('Acompanhamento','Quem recebeu, quem assinou e quem está pendente.','<button class="btn" id="sg-upd">'+icon('refresh')+'Atualizar</button>')+
+  '<div class="kpis"><div class="kpi"><b>'+all.length+'</b><span>Enviados</span></div><div class="kpi"><b>'+ass+'</b><span>Assinados</span></div><div class="kpi'+(pen?' alert':'')+'"><b>'+pen+'</b><span>Pendentes</span></div><div class="kpi"><b>'+(all.length?Math.round(ass/all.length*100):0)+'%</b><span>Adesão</span></div></div>'+
+  '<div class="panel"><div class="toolbar sg-toolbar"><input type="search" id="sg-q" placeholder="Buscar pessoa ou código" value="'+esc(S.busca)+'" aria-label="Buscar pessoa ou código de verificação">'+
+   '<select id="sg-d" aria-label="Documento"><option value="">Todos os documentos</option>'+docsM.map(d=>'<option value="'+esc(d.CHAVE)+'"'+(S.doc===d.CHAVE?' selected':'')+'>'+esc(d.NOME)+'</option>').join('')+'</select>'+
+   '<div class="seg">'+[['todos','Todos'],['pendente','Pendentes'],['assinado','Assinados'],['cancelado','Cancelados']].map(x=>'<button data-f="'+x[0]+'" aria-pressed="'+(S.filtro===x[0])+'">'+x[1]+'</button>').join('')+'</div></div>'+
+  (list.length?'<div class="rows">'+list.map(e=>{const st=statusOf(e),s=sigOf(e);
+   return '<div class="row"><div class="main"><div class="t">'+esc(e.PESSOA||e.EMAIL)+'</div><div class="meta">'+esc(e.EMAIL||'')+' · '+esc(docName(e))+' · Rev. '+esc(e.REVISAO||'—')+(e.AREA?' · '+esc(e.AREA):'')+'</div><div class="meta">Enviado em '+esc(dth(e.Created))+(s?' · Assinado em '+esc(dth(s.Created)):'')+'</div>'+(st!=='assinado'&&sigRecusada(e)?'<div class="meta" style="color:var(--err)">Há uma assinatura não reconhecida: '+esc(sigRecusada(e))+'.</div>':'')+
+    (st==='pendente'&&liberacao(e)==='espera'?'<div class="meta">Aguardando o fluxo liberar o arquivo para a pessoa.</div>':st==='pendente'&&liberacao(e)==='atraso'?'<div class="meta" style="color:var(--err)">O arquivo ainda não foi liberado para a pessoa. Confira o fluxo “Novo envio” no Power Automate.</div>':'')+'</div>'+
+   '<div class="act">'+(st==='assinado'?'<span class="chip ok dot">Assinado</span><button class="btn sm" data-comp="'+e.Id+'">Comprovante</button>':st==='pendente'?'<span class="chip warn dot">Pendente</span><button class="btn sm danger" data-canc="'+e.Id+'">Cancelar envio</button>':'<span class="chip">Cancelado</span>')+'</div></div>';}).join('')+'</div>'
+  :'<div class="empty">Nenhum envio para este filtro.</div>')+'</div>'+foot();
+ $('#sg-upd').onclick=refresh;
+ $('#sg-q').oninput=e=>{S.busca=e.target.value;const p=e.target.selectionStart;vAcomp(el);const i=$('#sg-q');i.focus();i.setSelectionRange(p,p);};
+ $('#sg-d').onchange=e=>{S.doc=e.target.value;vAcomp(el);};
+ $$('[data-f]',el).forEach(x=>x.onclick=()=>{S.filtro=x.dataset.f;vAcomp(el);});
+ $$('[data-comp]',el).forEach(x=>x.onclick=()=>comprovante(DB.envs.find(e=>e.Id===+x.dataset.comp)));
+ $$('[data-canc]',el).forEach(x=>x.onclick=()=>cancelar(DB.envs.find(e=>e.Id===+x.dataset.canc)));
+}
+async function cancelar(env){
+ if(!env||!canManage(env.AREA)){toast('Sem permissão para esta área.','err');return;}
+ const r=await dialog({title:'Cancelar envio',html:'<p>O documento deixa de aparecer para <b>'+esc(env.PESSOA||env.EMAIL)+'</b>. O registro do envio é mantido.</p>',
+  actions:[{label:'Voltar',value:false},{label:'Cancelar envio',kind:'danger solid',onClick:async()=>{try{
+    /* defesa dupla: confere no servidor se a pessoa já assinou antes de cancelar */
+    const sg=await items(CFG.lists.sig,'$filter='+enc('ENVELOPE eq '+q(String(env.Id))));
+    if(sg.some(x=>sigValida(x,env))){toast('Este envio já foi assinado e não pode mais ser cancelado.','warn');return 'assinado';}
+    await mergeItem(CFG.lists.env,env,{STATUS:'Cancelado'});return true;}catch(e){logApp(e,'cancelar');toast(e.message,'err');return false;}}}]});
+ if(r){if(r===true)toast('Envio cancelado.');await refresh();}
+}
+
+/* ---------------- administração: enviar ---------------- */
+let pickT=null;
+function vEnviar(el){
+ if(S.prev){vPrevia(el);return;}
+ const ativos=DB.docs.filter(d=>isTrue(d.ATIVO)&&d.ARQUIVO&&d.HASH&&canManage(d.AREA)&&areaAtiva(d.AREA)&&(!isModelo(d)||camposDe(d).length));
+ if(!ativos.some(d=>d.CHAVE===S.envDoc))S.envDoc=ativos[0]?ativos[0].CHAVE:'';
+ const doc=docOf(S.envDoc),mod=isModelo(doc),campos=mod?camposDe(doc):[];
+ if(mod&&S.sel.length>1)S.sel=S.sel.slice(0,1);
+ const vals=mod?(S.vals[doc.CHAVE]=S.vals[doc.CHAVE]||{}):{};
+ if(mod)campos.forEach(c=>{if(c.k==='DATA'&&!vals.DATA)vals.DATA=hojeExtenso();});
+ el.innerHTML=head('Enviar para assinatura',mod?'Este documento é um modelo: escolha a pessoa, preencha os dados e confira o PDF antes de enviar.':'Escolha o documento e as pessoas. Cada pessoa recebe um envio individual.')+
+  (ativos.length?'<div class="panel" style="max-width:760px"><div class="field"><label for="sg-ed">Documento</label><select id="sg-ed">'+ativos.map(d=>'<option value="'+esc(d.CHAVE)+'"'+(S.envDoc===d.CHAVE?' selected':'')+'>'+esc((d.AREA?d.AREA+' · ':'')+d.NOME+' · Rev. '+d.REVISAO+(isModelo(d)?' · modelo':''))+'</option>').join('')+'</select></div>'+
+   '<div class="field"><label for="sg-pp">'+(mod?'Pessoa':'Pessoas')+'</label><div class="pick"><input type="search" id="sg-pp" placeholder="Digite o nome ou o e-mail" autocomplete="off"><div class="menu" id="sg-pm" hidden></div></div>'+
+   '<div class="sg-sel" id="sg-sel"></div></div>'+
+   (mod?'<div class="sg-campos"><h3>Dados do documento</h3><div class="detail" style="margin-bottom:12px">Entram no documento exatamente como digitados.</div>'+
+     campos.map(c=>'<div class="field"><label for="sg-c-'+esc(c.k)+'">'+esc(campoRot(c.r))+'</label>'+(c.t==='lista'
+       ?'<textarea id="sg-c-'+esc(c.k)+'" data-campo="'+esc(c.k)+'" maxlength="4000">'+esc(vals[c.k]||'')+'</textarea><span class="hint">Uma linha para cada item.</span>'
+       :'<input type="text" id="sg-c-'+esc(c.k)+'" data-campo="'+esc(c.k)+'" maxlength="300" value="'+esc(vals[c.k]||'')+'">')+'</div>').join('')+'</div>':'')+
+   '<button class="btn primary" id="sg-go" disabled>'+icon(mod?'check':'share')+(mod?'Gerar prévia':'Enviar')+'</button>'+(mod?'<div class="sg-st" id="sg-st" role="status"></div>':'')+'</div>'
+  :'<div class="panel"><div class="empty">Cadastre um documento ativo em <b>Documentos</b> antes de enviar.</div></div>')+foot();
+ if(!ativos.length)return;
+ const drawSel=()=>{$('#sg-sel').innerHTML=S.sel.map((p,i)=>'<div class="selbox"><div class="main"><b>'+esc(p.nome)+'</b><div class="meta">'+esc(p.email)+'</div></div><button data-rm="'+i+'">Remover</button></div>').join('');
+  $$('[data-rm]',el).forEach(b=>b.onclick=()=>{if(S.gerando)return;S.sel.splice(+b.dataset.rm,1);if(mod)limpar();drawSel();});
+  const g=$('#sg-go');g.disabled=!S.sel.length||S.gerando;if(!mod)g.lastChild.textContent=S.sel.length?'Enviar para '+S.sel.length+(S.sel.length>1?' pessoas':' pessoa'):'Enviar';};
+ /* modelo: os dados pertencem à pessoa escolhida; se ela muda ou sai, o formulário é limpo para não ir dado de um no termo do outro */
+ const limpar=()=>{let tinha=false;campos.forEach(c=>{if(c.k==='DATA')return;if(String(vals[c.k]||'').trim()&&c.k!=='NOME')tinha=true;vals[c.k]='';const i=$('#sg-c-'+c.k);if(i)i.value='';});if(tinha)toast('Os dados do documento foram limpos porque a pessoa mudou.','warn');};
+ drawSel();
+ $('#sg-ed').onchange=e=>{if(S.gerando){e.target.value=S.envDoc;return;}S.envDoc=e.target.value;draw();};
+ $$('[data-campo]',el).forEach(i=>i.oninput=()=>{vals[i.dataset.campo]=i.value;});
+ const inp=$('#sg-pp'),menu=$('#sg-pm');
+ inp.oninput=()=>{clearTimeout(pickT);const t=inp.value.trim();if(t.length<3){menu.hidden=true;return;}
+  pickT=setTimeout(async()=>{try{const res=await buscarPessoas(t);if(inp.value.trim()!==t)return;
+    menu.innerHTML=res.length?res.map((p,i)=>'<button type="button" data-p="'+i+'">'+esc(p.nome)+'<div class="meta">'+esc(p.email)+'</div></button>').join(''):'<div class="empty" style="padding:14px">Ninguém encontrado.</div>';
+    menu.hidden=false;$$('[data-p]',menu).forEach(b=>b.onclick=()=>{const p=res[+b.dataset.p];if(S.gerando)return;
+     if(mod){const ant=S.sel[0];if(ant&&ant.email!==p.email)limpar();S.sel=[p];const cn=$('#sg-c-NOME');if(cn&&!cn.value.trim()){cn.value=p.nome;vals.NOME=p.nome;}}
+     else if(!S.sel.some(x=>x.email===p.email))S.sel.push(p);
+     inp.value='';menu.hidden=true;drawSel();inp.focus();});
+   }catch(e){menu.innerHTML='<div class="empty" style="padding:14px">'+esc(e.message)+'</div>';menu.hidden=false;}},350);};
+ inp.onkeydown=e=>{if(e.key==='Escape')menu.hidden=true;};
+ $('#sg-go').onclick=mod?gerarPrevia:enviar;
+}
+function podeEnviar(d){if(!d||!canManage(d.AREA)||!isTrue(d.ATIVO))return 'Sem permissão para enviar este documento.';if(!areaAtiva(d.AREA))return 'A área deste documento está desativada.';return '';}
+/* modelo: preenche o Word, pede o PDF ao fluxo e mostra a prévia; nada é enviado antes da conferência */
+async function gerarPrevia(){
+ const d=docOf(S.envDoc),p=S.sel[0];if(!d||!isModelo(d)||!p||S.gerando||busy)return;
+ const erro=podeEnviar(d);if(erro){toast(erro,'err');return;}
+ const campos=camposDe(d),vals={},dig=S.vals[d.CHAVE]||{};
+ for(const c of campos){const v=String(dig[c.k]||'').trim(),i=$('#sg-c-'+c.k);
+  if(!v){toast('Preencha o campo “'+campoRot(c.r)+'”.','err');if(i)i.focus();return;}
+  if(v.length>(c.t==='lista'?4000:300)){toast('O campo “'+campoRot(c.r)+'” passou do tamanho permitido.','err');if(i)i.focus();return;}
+  vals[c.k]=c.t==='lista'?linhasDe(v).join('\n'):v.replace(/\s*\r?\n\s*/g,' ');}
+ const st=$('#sg-st'),tk=Symbol('previa'),trava=on=>{$$('#sg-go,#sg-ed,#sg-pp,[data-campo],[data-rm]').forEach(x=>x.disabled=on);};
+ const vivo=()=>S.gerando===tk&&S.view==='enviar'&&!S.prev&&document.body.contains(st);
+ const nome='RASC_'+Date.now()+'_'+code('X').slice(2,6);let subiu=false;S.gerando=tk;trava(true);
+ try{st.textContent='Preparando o documento…';
+  const base=await download(d.ARQUIVO);if(await hashModelo(base)!==low(d.HASH))throw new Error('O modelo guardado não confere com o que foi cadastrado. Cadastre uma nova revisão do modelo em Documentos.');
+  const docx=await preencherModelo(base,vals);subiu=true;
+  const buf=await converter(docx,nome,(t,grav)=>{st.textContent=grav?'O PDF apareceu, aguardando o fluxo terminar de gravar… '+t+' s':'Gerando o PDF… '+t+' s. Costuma levar cerca de um minuto.';},vivo);
+  if(!buf){limparRasc(nome);return;}
+  const hash=await sha256(buf);await loadPdfJs();const pdf=await pdfjs.getDocument({data:new Uint8Array(buf.slice(0)),isEvalSupported:false}).promise;
+  if(!vivo()){limparRasc(nome);return;}
+  S.prev={doc:d.CHAVE,rev:String(d.REVISAO),p,vals,buf,hash,rasc:nome,pags:pdf.numPages};S.gerando=false;draw();
+ }catch(e){logApp(e,'enviar.modelo');if(subiu)limparRasc(nome);if(document.body.contains(st))st.innerHTML='<span class="chip err dot">Falhou</span> '+esc(e.message);else toast(e.message,'err');}
+ finally{if(S.gerando===tk){S.gerando=false;if(document.body.contains(st)){trava(false);$('#sg-go').disabled=!S.sel.length;}}}
+}
+function descartarPrevia(){const pv=S.prev;S.prev=null;if(pv)limparRasc(pv.rasc);}
+async function vPrevia(el){
+ const pv=S.prev,d=docOf(pv.doc),campos=camposDe(d||{});
+ if(!d){descartarPrevia();draw();return;}
+ const pend=DB.envs.some(e=>e.DOC===d.CHAVE&&low(e.EMAIL)===pv.p.email&&statusOf(e)==='pendente');
+ el.innerHTML=head('Conferir antes de enviar',d.NOME+' · Revisão '+pv.rev,'<button class="btn" id="sg-volta">'+icon('back')+'Voltar e corrigir</button>')+
+  '<div class="sg-read"><div class="sg-doc" id="sg-doc" tabindex="0" aria-label="Prévia do documento"><div class="wait">Abrindo a prévia…</div></div>'+
+  '<aside class="sg-sideb"><div class="panel"><div class="panel-h">'+icon('share')+'<h2>Envio</h2></div>'+
+   '<dl class="sg-kv wide"><dt>Para</dt><dd>'+esc(pv.p.nome)+'<div class="detail" style="font-weight:400">'+esc(pv.p.email)+'</div></dd>'+
+   campos.map(c=>'<dt>'+esc(campoRot(c.r))+'</dt><dd class="pre">'+esc(pv.vals[c.k]||'')+'</dd>').join('')+
+   '<dt>Arquivo</dt><dd>'+pv.pags+(pv.pags===1?' página':' páginas')+'<div class="sg-mono" style="color:var(--muted)" title="SHA-256 do PDF">'+esc(pv.hash.slice(0,16)+'…')+'</div></dd></dl>'+
+   (pend?'<div class="banner warn" style="margin:12px 0"><span>Esta pessoa já tem um envio pendente deste documento.</span></div>':'')+
+   '<div class="detail" style="margin:12px 0">É este PDF, exatamente, que a pessoa vai ler e assinar.</div>'+
+   '<button class="btn primary block" id="sg-env">'+icon('share')+'Enviar para assinatura</button></div></aside></div>'+foot();
+ $('#sg-volta').onclick=()=>{descartarPrevia();draw();};
+ $('#sg-env').onclick=enviarModelo;
+ const box=$('#sg-doc'),vivo=()=>S.prev===pv&&S.view==='enviar'&&document.body.contains(box);
+ try{await loadPdfJs();const pdf=await pdfjs.getDocument({data:new Uint8Array(pv.buf.slice(0)),isEvalSupported:false}).promise;if(!vivo())return;
+  box.innerHTML='';const padX=parseFloat(getComputedStyle(box).paddingLeft)*2||0,w=Math.min(900,box.clientWidth-padX-4),dpr=Math.min(2,window.devicePixelRatio||1);
+  for(let n=1;n<=pdf.numPages;n++){const pg=await pdf.getPage(n);if(!vivo())return;const vp0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:w/vp0.width*dpr});
+   const c=document.createElement('canvas');c.width=Math.floor(vp.width);c.height=Math.floor(vp.height);c.style.width=Math.floor(vp.width/dpr)+'px';box.appendChild(c);
+   await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;}
+ }catch(e){if(vivo())box.innerHTML='<div class="wait">Não foi possível abrir a prévia.<br>'+esc(e.message||'')+'</div>';logApp(e,'enviar.previa');}
+}
+async function enviarModelo(){
+ const pv=S.prev;if(!pv||busy||S.gerando)return;const d=docOf(pv.doc),bt=$('#sg-env');
+ const erro=podeEnviar(d)||(!isModelo(d)||String(d.REVISAO)!==pv.rev?'O modelo mudou depois da prévia. Volte e gere de novo.':'');if(erro){toast(erro,'err');return;}
+ S.gerando=true;if(bt)bt.disabled=true;
+ try{const uid=await ensureUser(pv.p.email,pv.p.key);pv.cod=pv.cod||code('ENV');
+  const cod=pv.cod,rel=CFG.indiv+'/'+d.CHAVE+'_R'+pv.rev.replace(/[^A-Za-z0-9]/g,'')+'_'+cod+'.pdf';
+  /* nova tentativa depois de uma falha: se o envio chegou a ser gravado, não repete; se não, tira o PDF que ficou sem envio antes de gravar de novo */
+  let ja=false;if(pv.tentou){ja=(await items(CFG.lists.env,'$filter='+enc('CODIGO_ENVIO eq '+q(cod)))).length>0;if(!ja)await lixeira(fileUrl(rel));}
+  pv.tentou=true;
+  if(!ja){
+   try{await uploadEm(CFG.indiv,rel.slice(CFG.indiv.length+1),pv.buf.slice(0));}catch(e){if(e.status===404)e.message='A pasta “'+CFG.indiv+'” não existe na biblioteca do PolySign. Ela precisa ser criada e restrita pela TI.';throw e;}
+   /* os valores preenchidos ficam só no PDF, que é restrito: a lista de envios é legível por todos */
+   await addItem(CFG.lists.env,{CODIGO_ENVIO:cod,DOC:d.CHAVE,REVISAO:pv.rev,ARQUIVO:rel,HASH:pv.hash,AREA:d.AREA||'',PESSOA:pv.p.nome,EMAIL:pv.p.email,DEST_ID:uid,
+    NOME_DOC:d.NOME||d.CHAVE,CODIGO_DOC:d.CODIGO||'',TIPO_DOC:d.TIPO||'',DECLARACAO:d.DECLARACAO||DECL_PADRAO,STATUS:'Pendente'});}
+  descartarPrevia();S.sel=[];delete S.vals[d.CHAVE];S.gerando=false;toast('Envio criado.');
+  await refresh();S.view='acomp';S.filtro='pendente';draw();
+ }catch(e){logApp(e,'enviar.modelo');toast(e.message,'err');if(bt&&document.body.contains(bt))bt.disabled=false;}
+ finally{S.gerando=false;}
+}
+async function buscarPessoas(t){
+ const j=await api('/_api/SP.UI.ApplicationPages.ClientPeoplePickerWebServiceInterface.clientPeoplePickerSearchUser',{method:'POST',body:{queryParams:{QueryString:t,MaximumEntitySuggestions:12,AllowEmailAddresses:false,AllowOnlyEmailAddresses:false,PrincipalSource:15,PrincipalType:1,SharePointGroupID:0}}});
+ let arr=j&&(j.value!=null?j.value:j);if(typeof arr==='string'){try{arr=JSON.parse(arr);}catch(_){arr=[];}}
+ return (Array.isArray(arr)?arr:[]).map(p=>({nome:p.DisplayText||'',email:low(p.EntityData&&p.EntityData.Email),key:String(p.Key||'')})).filter(p=>p.email&&p.nome);
+}
+async function enviar(){
+ const d=docOf(S.envDoc);if(!d||!S.sel.length||busy)return;
+ if(isModelo(d)){toast('Este documento é um modelo: gere a prévia antes de enviar.','err');return;}
+ const erro=podeEnviar(d);if(erro){toast(erro,'err');return;}
+ const ja=new Set(DB.envs.filter(e=>e.DOC===d.CHAVE&&String(e.REVISAO)===String(d.REVISAO)&&e.STATUS!=='Cancelado').map(e=>low(e.EMAIL)));
+ const novos=S.sel.filter(p=>!ja.has(p.email)),pul=S.sel.length-novos.length;
+ if(!novos.length){toast('Todas as pessoas escolhidas já receberam esta revisão.','warn');return;}
+ const r=await dialog({title:'Confirmar envio',html:'<p><b>'+esc(d.NOME)+'</b> · Revisão '+esc(d.REVISAO)+'</p><p>'+novos.length+(novos.length>1?' pessoas vão':' pessoa vai')+' receber o documento para assinar.'+(pul?' '+pul+' já '+(pul>1?'tinham':'tinha')+' recebido e '+(pul>1?'ficam':'fica')+' de fora.':'')+'</p>',
+  actions:[{label:'Voltar',value:false},{label:'Enviar',kind:'primary',onClick:async()=>{let n=0;
+   try{for(const p of novos){const uid=await ensureUser(p.email,p.key);
+    await addItem(CFG.lists.env,{CODIGO_ENVIO:code('ENV'),DOC:d.CHAVE,REVISAO:String(d.REVISAO),ARQUIVO:d.ARQUIVO,HASH:d.HASH,AREA:d.AREA||'',PESSOA:p.nome,EMAIL:p.email,DEST_ID:uid,
+     NOME_DOC:d.NOME||d.CHAVE,CODIGO_DOC:d.CODIGO||'',TIPO_DOC:d.TIPO||'',DECLARACAO:d.DECLARACAO||DECL_PADRAO,STATUS:'Pendente'});n++;}return {n};}
+   catch(e){logApp(e,'enviar');toast((n?n+' de '+novos.length+' enviados. ':'')+e.message,'err');return n?{n,parcial:true}:false;}}}]});
+ if(!r)return;
+ if(!r.parcial){S.sel=[];toast(r.n+(r.n>1?' envios criados.':' envio criado.'));}
+ await refresh();if(!r.parcial){S.view='acomp';S.filtro='pendente';draw();}
+}
+
+/* ---------------- modelos: Word com campos entre chaves ----------------
+   O modelo é um .docx comum; onde o texto muda de pessoa para pessoa, fica um campo {{ASSIM}}.
+   O app troca os campos pelos valores digitados e o fluxo do Power Automate converte para PDF.
+   O XML é alterado como texto, só dentro dos <w:t>, para o resto do arquivo sair byte a byte igual. */
+const isModelo=d=>!!d&&isTrue(d.MODELO);
+function camposDe(d){try{const a=JSON.parse((d&&d.CAMPOS)||'[]');return Array.isArray(a)?a.filter(c=>c&&c.k&&c.r):[];}catch(_){return [];}}
+const RX_P=/<w:p[ >][\s\S]*?<\/w:p>/g,RX_T=/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g,RX_F=/\{\{\s*([^{}<>&]{1,60}?)\s*\}\}/g;
+const DOCX_PARTES=/^word\/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/;
+const campoKey=r=>String(r).normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,'_').replace(/^_+|_+$/g,'');
+const campoRot=r=>{const t=String(r).replace(/_/g,' ').trim();return t===t.toUpperCase()?t.charAt(0)+t.slice(1).toLowerCase():t;};
+const xmlEsc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const linhasDe=v=>String(v==null?'':v).split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+const hojeExtenso=()=>new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'long',year:'numeric'});
+let zipReady=null;
+function loadZip(){if(!zipReady)zipReady=PS.loadScript(CFG.jszip).then(()=>{if(!window.JSZip)throw new Error('Leitor de Word não carregou.');}).catch(e=>{zipReady=null;throw e;});return zipReady;}
+function pTextos(p){const ts=[];let m;RX_T.lastIndex=0;while((m=RX_T.exec(p)))ts.push({i:m.index,len:m[0].length,txt:m[1]});return ts;}
+async function abrirDocx(buf){await loadZip();let zip;try{zip=await JSZip.loadAsync(buf);}catch(_){zip=null;}
+ if(!zip||!zip.file('word/document.xml'))throw new Error('O arquivo não é um Word (.docx) válido.');return zip;}
+/* O SharePoint regrava propriedades dentro dos arquivos do Office quando os guarda, então os bytes do .docx mudam
+   depois do envio e o SHA-256 do arquivo inteiro deixa de bater. A integridade do modelo é conferida pelo conteúdo:
+   o SHA-256 das partes de texto (documento, cabeçalhos, rodapés e notas), calculado sobre a cópia já guardada. */
+async function hashModelo(buf){const zip=await abrirDocx(buf);let acc='';
+ for(const n of Object.keys(zip.files).filter(n=>DOCX_PARTES.test(n)).sort())acc+=n+':'+await sha256(await zip.file(n).async('arraybuffer'))+'\n';
+ return sha256(new TextEncoder().encode(acc));}
+/* lê o modelo e devolve os campos encontrados; campo que só aparece sozinho no parágrafo vira lista (uma linha por item) */
+async function lerModelo(buf){const zip=await abrirDocx(buf),campos=[],soltas=[];
+ for(const n of Object.keys(zip.files).filter(n=>DOCX_PARTES.test(n))){const xml=await zip.file(n).async('string');
+  for(const p of xml.match(RX_P)||[]){const full=pTextos(p).map(t=>t.txt).join('');if(!/\{\{|\}\}/.test(full))continue;
+   const fs=[...full.matchAll(RX_F)];if(/\{\{|\}\}/.test(full.replace(RX_F,'')))soltas.push(full.trim().slice(0,50));
+   for(const m of fs){const k=campoKey(m[1]);if(!k){soltas.push(m[0]);continue;}let c=campos.find(x=>x.k===k);if(!c)campos.push(c={k,r:m[1].trim(),t:'lista'});
+    if(!(fs.length===1&&full.trim()===m[0]))c.t='texto';}}}
+ return {campos,soltas};}
+function preencherP(p,vals){const ts=pTextos(p);if(!ts.length)return p;const full=ts.map(t=>t.txt).join('');if(!full.includes('{{'))return p;
+ const fs=[...full.matchAll(RX_F)].map(m=>({s:m.index,e:m.index+m[0].length,k:campoKey(m[1])}));if(!fs.length)return p;
+ for(const c of fs)if(!(c.k in vals))throw new Error('O modelo tem um campo sem valor: '+c.k+'.');
+ const pos=[];let o=0;ts.forEach(t=>{pos.push(o);o+=t.txt.length;});
+ const em=x=>{let k=0;while(k<ts.length-1&&x>=pos[k]+ts[k].txt.length)k++;return k;};
+ /* o campo pode estar partido em vários trechos do Word: o valor entra no trecho onde o campo começa e herda a formatação dele */
+ const monta=reps=>{const out=ts.map(t=>t.txt);
+  for(let i=reps.length-1;i>=0;i--){const r=reps[i],a=em(r.s),b=em(r.e-1);
+   if(a===b)out[a]=out[a].slice(0,r.s-pos[a])+r.v+out[a].slice(r.e-pos[a]);
+   else{out[b]=out[b].slice(r.e-pos[b]);for(let k=a+1;k<b;k++)out[k]='';out[a]=out[a].slice(0,r.s-pos[a])+r.v;}}
+  let res=p;for(let k=ts.length-1;k>=0;k--)res=res.slice(0,ts[k].i)+'<w:t xml:space="preserve">'+out[k]+'</w:t>'+res.slice(ts[k].i+ts[k].len);return res;};
+ const sozinho=fs.length===1&&full.trim()===full.slice(fs[0].s,fs[0].e)&&(p.match(/<w:p[ >]/g)||[]).length===1;
+ if(sozinho){const ls=linhasDe(vals[fs[0].k]);
+  return (ls.length?ls:['']).map((l,i)=>{const x=monta([{...fs[0],v:xmlEsc(l)}]);return i?x.replace(/^<w:p\s[^>]*>/,t=>t.replace(/\sw14:(paraId|textId)="[^"]*"/g,'')):x;}).join('');}
+ return monta(fs.map(c=>({...c,v:xmlEsc(linhasDe(vals[c.k]).join(', '))})));}
+async function preencherModelo(buf,vals){const zip=await abrirDocx(buf);
+ for(const n of Object.keys(zip.files).filter(n=>DOCX_PARTES.test(n))){const xml=await zip.file(n).async('string'),novo=xml.replace(RX_P,p=>preencherP(p,vals));if(novo!==xml)zip.file(n,novo,{createFolders:false});}
+ return zip.generateAsync({type:'arraybuffer',compression:'DEFLATE'});}
+/* conversão exata Word -> PDF: o app grava o Word na pasta de rascunhos e o fluxo do Power Automate devolve o PDF com o mesmo nome */
+const pastaRasc=()=>PS.cfg.sitePath+'/'+CFG.lib+'/'+CFG.rasc;
+const lixeira=url=>api('/_api/web/GetFileByServerRelativeUrl('+q(url)+')/recycle()',{method:'POST'}).catch(()=>{});
+const limparRasc=nome=>Promise.all([lixeira(pastaRasc()+'/'+nome+'.docx'),lixeira(pastaRasc()+'/'+nome+'.pdf')]);
+async function converter(docx,nome,tick,vivo){const pasta=pastaRasc(),t0=Date.now(),seg=()=>Math.round((Date.now()-t0)/1000);
+ /* o app não cria a pasta de rascunhos: criada por ele, ela herdaria a leitura de todos */
+ try{await api('/_api/web/GetFolderByServerRelativeUrl('+q(pasta)+')/Files/add(url='+q(nome+'.docx')+',overwrite=false)',{method:'POST',body:docx});}
+ catch(e){if(e.status===404)e.message='A pasta “'+CFG.rasc+'” não existe na biblioteca do PolySign. Ela precisa ser criada e restrita pela TI.';throw e;}
+ while(Date.now()-t0<CFG.convMax){if(!vivo())return null;tick(seg(),false);await PS.sleep(5000);
+  try{const r=await api('/_api/web/GetFileByServerRelativeUrl('+q(pasta+'/'+nome+'.pdf')+')/$value',{raw:true});const b=await r.arrayBuffer();if(pdfCompleto(b))return vivo()?b:null;tick(seg(),true);}catch(e){if(e.status!==404)throw e;}}
+ throw new Error('O fluxo não devolveu o PDF em '+Math.round(CFG.convMax/60000)+' minutos. Confira no Power Automate se ele foi disparado e se gravou o PDF na pasta “'+CFG.rasc+'”.');}
+
+/* ---------------- administração: documentos ---------------- */
+function vDocs(el){
+ const list=DB.docs.filter(d=>canManage(d.AREA)).sort((a,b)=>PS.norm(a.NOME).localeCompare(PS.norm(b.NOME)));
+ const pode=DB.areasOk&&areasAtivas().length>0;
+ el.innerHTML=head('Documentos','Políticas e termos disponíveis para assinatura.','<button class="btn primary" id="sg-new"'+(pode?'':' disabled')+'>'+icon('plus')+'Novo documento</button>')+
+  (DB.areasOk?'':'<div class="banner err"><span>Não foi possível carregar as áreas. O cadastro de documentos fica bloqueado até a lista de parâmetros responder.</span></div>')+'<div class="panel">'+
+  (list.length?'<div class="rows">'+list.map(d=>'<div class="row"><div class="main"><div class="t">'+esc(d.NOME)+'</div><div class="meta">'+esc((d.AREA||'Sem área')+' · '+(d.CODIGO||d.CHAVE)+' · Revisão '+(d.REVISAO||'—')+' · '+(d.TIPO||''))+'</div>'+(isModelo(d)?'<div class="meta">Campos: '+esc(camposDe(d).map(c=>campoRot(c.r)).join(' · ')||'nenhum')+'</div>':'')+'<div class="meta sg-mono" title="SHA-256 do arquivo">'+esc(d.HASH?String(d.HASH).slice(0,16)+'…':'sem arquivo')+'</div></div>'+
+   '<div class="act">'+(isModelo(d)?'<span class="chip blue">Modelo</span>':'')+(isTrue(d.ATIVO)?'<span class="chip ok dot">Ativo</span>':'<span class="chip">Inativo</span>')+'<button class="btn sm" data-rev="'+d.Id+'">Nova revisão</button><button class="btn sm" data-tg="'+d.Id+'">'+(isTrue(d.ATIVO)?'Desativar':'Ativar')+'</button></div></div>').join('')+'</div>'
+  :'<div class="empty">Nenhum documento cadastrado.</div>')+'</div>'+
+  '<div class="note">Modelo é um Word com campos entre chaves, como {{NOME}}: os dados são preenchidos a cada envio e o PDF é gerado na hora. Uma nova revisão não altera o que já foi enviado: quem assinou a revisão anterior continua com o comprovante dela. Para colher a assinatura da nova revisão, faça um novo envio.</div>'+foot();
+ $('#sg-new').onclick=()=>docForm(null);
+ $$('[data-rev]',el).forEach(b=>b.onclick=()=>docForm(DB.docs.find(d=>d.Id===+b.dataset.rev)));
+ $$('[data-tg]',el).forEach(b=>b.onclick=async()=>{const d=DB.docs.find(x=>x.Id===+b.dataset.tg);if(!canManage(d.AREA))return;try{await mergeItem(CFG.lists.docs,d,{ATIVO:!isTrue(d.ATIVO)});await refresh();}catch(e){logApp(e,'docs');toast(e.message,'err');}});
+}
+async function docForm(doc){
+ const novo=!doc,v=k=>esc(doc&&doc[k]!=null?doc[k]:'');const ars=areasAtivas();
+ if(!DB.areasOk||(novo&&!ars.length)||(!novo&&!canManage(doc.AREA))){toast('Cadastro indisponível para a sua área.','err');return;}
+ if(!novo&&!areaAtiva(doc.AREA)){toast('A área deste documento está desativada.','err');return;}
+ const eMod=!novo&&isModelo(doc);
+ const pr=dialog({title:novo?'Novo documento':'Nova revisão',html:
+  '<div class="field"><label for="f-a">Área responsável</label><select id="f-a"'+(novo?'':' disabled')+'>'+(novo?ars.map(a=>'<option value="'+esc(a.CHAVE)+'">'+esc(a.CHAVE+' · '+a.VALOR)+'</option>').join(''):'<option>'+esc(doc.AREA||'Sem área')+'</option>')+'</select></div>'+
+  '<div class="field"><label for="f-n">Nome</label><input type="text" id="f-n" maxlength="150" value="'+v('NOME')+'"></div>'+
+  '<div class="grid2"><div class="field"><label for="f-k">Chave</label><input type="text" id="f-k" maxlength="30" value="'+v('CHAVE')+'"'+(novo?'':' disabled')+' placeholder="PSI"><span class="hint">Identificador fixo, sem espaços.</span></div>'+
+  '<div class="field"><label for="f-t">Tipo</label><select id="f-t">'+['Política','Termo','Procedimento'].map(t=>'<option'+(doc&&doc.TIPO===t?' selected':'')+'>'+t+'</option>').join('')+'</select></div></div>'+
+  '<div class="grid2"><div class="field"><label for="f-c">Código</label><input type="text" id="f-c" maxlength="40" value="'+v('CODIGO')+'" placeholder="POL-TI-01"></div>'+
+  '<div class="field"><label for="f-r">Revisão</label><input type="text" id="f-r" maxlength="10" value="" placeholder="'+(doc?'atual: '+esc(doc.REVISAO||'—'):'00')+'"></div></div>'+
+  '<div class="field"><label for="f-d">Declaração de aceite</label><textarea id="f-d" maxlength="2000">'+(doc&&doc.DECLARACAO?esc(doc.DECLARACAO):esc(DECL_PADRAO))+'</textarea></div>'+
+  '<div class="field"><label for="f-m">Formato</label><select id="f-m"'+(novo?'':' disabled')+'><option value="pdf">PDF pronto, igual para todos</option><option value="modelo"'+(eMod?' selected':'')+'>Modelo Word, preenchido a cada envio</option></select></div>'+
+  '<div class="field"><label for="f-f" id="f-fl">Arquivo</label><input type="file" id="f-f"><span class="hint" id="f-fh"></span><div id="f-cp" class="detail" role="status" style="margin-top:8px"></div></div>',
+  actions:[{label:'Cancelar',value:false},{label:'Salvar',kind:'primary',onClick:async dlg=>{
+   const g=id=>dlg.querySelector('#'+id),nome=g('f-n').value.trim(),chave=(novo?g('f-k').value:doc.CHAVE).trim().toUpperCase().replace(/[^A-Z0-9_-]/g,''),rev=g('f-r').value.trim(),f=g('f-f').files[0],area=novo?g('f-a').value:doc.AREA;
+   if(!canManage(area)||(novo&&!ars.some(a=>a.CHAVE===area))){toast('Sem permissão para esta área.','err');return false;}
+   if(!nome||!chave||!rev){toast('Preencha nome, chave e revisão.','err');return false;}
+   if(novo&&DB.docs.some(d=>d.CHAVE===chave)){toast('Já existe um documento com esta chave.','err');return false;}
+   if(!novo&&String(doc.REVISAO)===rev){toast('Informe uma revisão diferente da atual.','err');return false;}
+   const mod=novo?g('f-m').value==='modelo':eMod;
+   if(!f){toast(mod?'Escolha o arquivo Word do modelo.':'Escolha o arquivo PDF.','err');return false;}
+   if(f.size>(mod?CFG.maxDocx:CFG.maxPdf)){toast(mod?'O Word passa de 10 MB.':'O PDF passa de 20 MB.','err');return false;}
+   try{const buf=await f.arrayBuffer();let campos=null;
+    if(mod){if(!/\.docx$/i.test(f.name)){toast('O modelo precisa ser um Word (.docx).','err');return false;}
+     const m=await lerModelo(buf);
+     if(m.soltas.length){toast('Há chaves sem par perto de “'+m.soltas[0]+'”. Corrija no Word e escolha o arquivo de novo.','err');return false;}
+     if(!m.campos.length){toast('Nenhum campo entre chaves foi encontrado no Word. Exemplo de campo: {{NOME}}.','err');return false;}
+     if(m.campos.length>40){toast('O modelo tem campos demais (máximo de 40).','err');return false;}campos=m.campos;}
+    else if(new TextDecoder().decode(buf.slice(0,5))!=='%PDF-'){toast('O arquivo não é um PDF válido.','err');return false;}
+    const name=chave+'_R'+rev.replace(/[^A-Za-z0-9]/g,'')+'_'+Date.now()+(mod?'.docx':'.pdf');
+    await upload(name,buf);
+    const hash=mod?await hashModelo(await download(name)):await sha256(buf);
+    const fields={NOME:nome,CODIGO:g('f-c').value.trim(),REVISAO:rev,TIPO:g('f-t').value,DECLARACAO:g('f-d').value.trim(),ARQUIVO:name,HASH:hash,...(mod?{MODELO:true,CAMPOS:JSON.stringify(campos)}:{})};
+    if(novo)await addItem(CFG.lists.docs,{...fields,CHAVE:chave,AREA:area,ATIVO:true});else await mergeItem(CFG.lists.docs,doc,fields);
+    return true;
+   }catch(e){logApp(e,'docs');toast(e.message,'err');return false;}}}]});
+ const dl=$('#ps-dlg'),fm=dl.querySelector('#f-m'),ff=dl.querySelector('#f-f'),cp=dl.querySelector('#f-cp');
+ const modo=()=>{const m=fm.value==='modelo';ff.accept=m?'.docx':'application/pdf,.pdf';ff.value='';cp.textContent='';dl.querySelector('#f-fl').textContent=m?'Arquivo Word do modelo':'Arquivo PDF';
+  dl.querySelector('#f-fh').textContent=m?'Onde o texto muda de pessoa para pessoa, escreva um campo entre chaves, como {{NOME}}. Um campo que fica sozinho na linha aceita vários itens.':'É este arquivo, exatamente, que as pessoas vão ler e assinar.';};
+ fm.onchange=modo;modo();
+ ff.onchange=async()=>{cp.textContent='';const av=dl.querySelector('.dlg-msg');if(av)av.hidden=true;const f=ff.files[0];if(!f||fm.value!=='modelo')return;
+  try{const m=await lerModelo(await f.arrayBuffer());if(ff.files[0]!==f)return;
+   cp.innerHTML=m.soltas.length?'<span class="chip err dot">Chaves sem par</span> perto de “'+esc(m.soltas[0])+'”.'
+    :m.campos.length?'Campos encontrados:<div class="sg-tags">'+m.campos.map(c=>'<span class="chip">'+esc(campoRot(c.r)+(c.t==='lista'?' · lista':''))+'</span>').join('')+'</div>'
+    :'<span class="chip err dot">Sem campos</span> Nenhum campo entre chaves foi encontrado.';
+  }catch(e){cp.innerHTML='<span class="chip err dot">Arquivo inválido</span> '+esc(e.message);}};
+ const r=await pr;
+ if(r){toast('Documento salvo.');await refresh();}
+}
+
+/* ---------------- administração: Segurança (TI) ---------------- */
+const papelNome=k=>k===CFG.adminKey?'Administrador':'Gestor · '+k.slice(CFG.areaPrefix.length);
+function vSeg(el){
+ if(!DB.admin){S.view='pend';draw();return;}
+ const tabs=[['acessos','Acessos'],['areas','Áreas'],['params','Parâmetros'],['log','Log'],['diag','Diagnóstico']];
+ el.innerHTML=head('Segurança (TI)','Quem administra o PolySign, as áreas donas de documentos e a saúde do ambiente.')+
+  '<div class="seg solid" style="margin-bottom:16px">'+tabs.map(t=>'<button data-tab="'+t[0]+'" aria-pressed="'+(S.seg===t[0])+'">'+t[1]+'</button>').join('')+'</div><div id="sg-tab"></div>'+foot();
+ $$('[data-tab]',el).forEach(b=>b.onclick=()=>{S.seg=b.dataset.tab;vSeg(el);});
+ ({acessos:tAcessos,areas:tAreas,params:tParams,log:tLog,diag:tDiag}[S.seg]||tAcessos)($('#sg-tab'));
+}
+function tAcessos(el){
+ const by=new Map();DB.acessos.filter(a=>isTrue(a.ATIVO)).forEach(a=>{const k=low(a.Title);if(!by.has(k))by.set(k,{email:k,nome:a.PESSOA||k,keys:[]});by.get(k).keys.push(String(a.APP));});
+ const ppl=[...by.values()].sort((a,b)=>PS.norm(a.nome).localeCompare(PS.norm(b.nome)));
+ el.innerHTML='<div class="panel"><div class="panel-h">'+icon('users')+'<h2>Quem administra</h2></div>'+
+  '<div class="field" style="max-width:520px"><label for="sg-ap">Liberar acesso para</label><div class="pick"><input type="search" id="sg-ap" placeholder="Digite o nome ou o e-mail" autocomplete="off"><div class="menu" id="sg-am" hidden></div></div></div>'+
+  (ppl.length?'<div class="rows">'+ppl.map((p,i)=>'<div class="row"><div class="main"><div class="t">'+esc(p.nome)+'</div><div class="meta">'+esc(p.email)+'</div><div class="tags">'+p.keys.sort().map(k=>'<span class="chip '+(k===CFG.adminKey?'blue':'')+'">'+esc(papelNome(k))+'</span>').join('')+'</div></div><div class="act"><button class="btn sm" data-ed="'+i+'">Editar</button></div></div>').join('')+'</div>':'<div class="empty">Ninguém liberado ainda.</div>')+
+  '</div><div class="note">O administrador vê e gerencia todas as áreas. O gestor cadastra, envia e acompanha só os documentos da própria área. Para conseguir gravar, a pessoa também precisa fazer parte do grupo “'+esc(CFG.grupo)+'” do Microsoft 365, que tem Edição nas listas do PolySign.</div>';
+ $$('[data-ed]',el).forEach(b=>b.onclick=()=>acessoForm(ppl[+b.dataset.ed]));
+ const inp=$('#sg-ap'),menu=$('#sg-am');
+ inp.oninput=()=>{clearTimeout(pickT);const t=inp.value.trim();if(t.length<3){menu.hidden=true;return;}
+  pickT=setTimeout(async()=>{try{const res=await buscarPessoas(t);if(inp.value.trim()!==t)return;
+    menu.innerHTML=res.length?res.map((p,i)=>'<button type="button" data-p="'+i+'">'+esc(p.nome)+'<div class="meta">'+esc(p.email)+'</div></button>').join(''):'<div class="empty" style="padding:14px">Ninguém encontrado.</div>';
+    menu.hidden=false;$$('[data-p]',menu).forEach(b=>b.onclick=()=>{menu.hidden=true;inp.value='';acessoForm(by.get(res[+b.dataset.p].email)||{...res[+b.dataset.p],keys:[]});});
+   }catch(e){menu.innerHTML='<div class="empty" style="padding:14px">'+esc(e.message)+'</div>';menu.hidden=false;}},350);};
+}
+async function acessoForm(p){
+ const opts=[[CFG.adminKey,'Administrador do PolySign (TI)']].concat(DB.areas.filter(a=>isTrue(a.ATIVO)).map(a=>[CFG.areaPrefix+a.CHAVE,'Gestor · '+a.CHAVE+' — '+a.VALOR]));
+ const r=await dialog({title:'Acessos de '+p.nome,html:'<p>'+esc(p.email)+'</p>'+opts.map(o=>'<label class="sg-chk" style="margin:10px 0"><input type="checkbox" data-k="'+esc(o[0])+'"'+(p.keys.includes(o[0])?' checked':'')+'><span>'+esc(o[1])+'</span></label>').join(''),
+  actions:[{label:'Cancelar',value:false},{label:'Salvar',kind:'primary',onClick:async dlg=>{
+   const want=new Set($$('[data-k]',dlg).filter(c=>c.checked).map(c=>c.dataset.k));
+   if(p.email===DB.me.email&&!want.has(CFG.adminKey)){toast('Você não pode remover o seu próprio acesso de administrador.','err');return false;}
+   try{
+    for(const [k] of opts){const rows=DB.acessos.filter(a=>low(a.Title)===p.email&&a.APP===k),on=rows.some(a=>isTrue(a.ATIVO)),w=want.has(k);
+     if(w&&!on){if(rows[0])await mergeItem(CFG.lists.acessos,rows[0],{ATIVO:true});else await addItem(CFG.lists.acessos,{Title:p.email,APP:k,ATIVO:true,PESSOAId:await ensureUser(p.email,p.key)});}
+     if(!w&&on){for(const a of rows.filter(a=>isTrue(a.ATIVO)))await mergeItem(CFG.lists.acessos,a,{ATIVO:false});}}
+   }catch(e){logApp(e,'seg.acessos');toast(e.message,'err');return false;}
+   return true;}}]});
+ if(!r)return;
+ toast('Acessos atualizados.');
+ await refresh();
+}
+function tAreas(el){
+ el.innerHTML='<div class="panel"><div class="panel-h">'+icon('grid')+'<h2>Áreas</h2><div class="sp"><button class="btn sm primary" id="sg-na">'+icon('plus')+'Nova área</button></div></div>'+
+  (DB.areasOk?'':'<div class="banner err"><span>A lista de parâmetros não respondeu. Atualize antes de alterar as áreas.</span></div>')+
+  (DB.areas.length?'<div class="rows">'+DB.areas.map(a=>{const nd=DB.docs.filter(d=>d.AREA===a.CHAVE).length;return '<div class="row"><div class="main"><div class="t">'+esc(a.CHAVE)+' · '+esc(a.VALOR)+'</div><div class="meta">'+nd+(nd===1?' documento':' documentos')+'</div></div><div class="act">'+(isTrue(a.ATIVO)?'<span class="chip ok dot">Ativa</span>':'<span class="chip">Inativa</span>')+'<button class="btn sm" data-at="'+a.Id+'">'+(isTrue(a.ATIVO)?'Desativar':'Ativar')+'</button></div></div>';}).join('')+'</div>':'<div class="empty">Nenhuma área cadastrada.</div>')+
+  '</div><div class="note">Desativar uma área impede novos documentos e novos envios nela. O que já foi enviado e assinado continua disponível.</div>';
+ const novaArea=(sigla,nome)=>addItem(CFG.lists.params,{APP:'PolySign',MODULO:'Areas',CHAVE:sigla,VALOR:nome,ATIVO:true,DESCRICAO:'Área dona de documentos no PolySign'});
+ $('#sg-na').onclick=async()=>{if(!DB.areasOk){toast('Atualize a página antes de criar áreas.','err');return;}
+  const r=await dialog({title:'Nova área',html:'<div class="field"><label for="a-k">Sigla</label><input type="text" id="a-k" maxlength="12" placeholder="FIN"><span class="hint">De 2 a 12 letras ou números, sem espaços. Não muda depois.</span></div><div class="field"><label for="a-n">Nome</label><input type="text" id="a-n" maxlength="80" placeholder="Financeiro"></div>',
+   actions:[{label:'Cancelar',value:false},{label:'Criar área',kind:'primary',onClick:async dlg=>{const k=dlg.querySelector('#a-k').value.trim().toUpperCase(),n=dlg.querySelector('#a-n').value.trim();
+    if(!/^[A-Z0-9]{2,12}$/.test(k)||!n){toast('Informe a sigla (2 a 12 letras ou números) e o nome.','err');return false;}
+    if(DB.areas.some(a=>a.CHAVE===k)){toast('Já existe uma área com esta sigla.','err');return false;}
+    try{await novaArea(k,n);return true;}catch(e){logApp(e,'seg.areas');toast(e.message,'err');return false;}}}]});
+  if(r){toast('Área criada.');await refresh();}};
+ $$('[data-at]',el).forEach(b=>b.onclick=async()=>{const a=DB.areas.find(x=>x.Id===+b.dataset.at);try{await mergeItem(CFG.lists.params,a,{ATIVO:!isTrue(a.ATIVO)});await refresh();}catch(e){logApp(e,'seg.areas');toast(e.message,'err');}});
+}
+function tParams(el){
+ el.innerHTML='<div class="panel"><div class="panel-h">'+icon('gear')+'<h2>Parâmetros</h2></div>'+
+  (DB.areasOk?'':'<div class="banner err"><span>A lista de parâmetros não respondeu. Enquanto isso vale o comportamento mais restrito e não é possível alterar.</span></div>')+
+  '<div class="rows">'+PARAMS.map((p,i)=>{const on=param(p.chave);return '<div class="row"><div class="main"><div class="t">'+esc(p.rotulo)+'</div><div class="meta">'+esc(p.desc)+'</div></div><div class="act">'+(on?'<span class="chip ok dot">Ligado</span>':'<span class="chip">Desligado</span>')+'<button class="btn sm" data-pm="'+i+'"'+(DB.areasOk?'':' disabled')+'>'+(on?'Desligar':'Ligar')+'</button></div></div>';}).join('')+'</div></div>';
+ $$('[data-pm]',el).forEach(b=>b.onclick=async()=>{if(!DB.admin||!DB.areasOk)return;const p=PARAMS[+b.dataset.pm],novo=param(p.chave)?'Não':'Sim',r=DB.cfg.find(x=>x.CHAVE===p.chave);b.disabled=true;
+  try{if(r)await mergeItem(CFG.lists.params,r,{VALOR:novo});else await addItem(CFG.lists.params,{APP:'PolySign',MODULO:'Config',CHAVE:p.chave,VALOR:novo,ATIVO:true,DESCRICAO:p.rotulo});toast('Parâmetro atualizado.');}
+  catch(e){logApp(e,'seg.params');toast(e.message,'err');}
+  await refresh();});
+}
+async function tLog(el){
+ el.innerHTML='<div class="panel"><div class="empty">Carregando…</div></div>';
+ try{const rows=(await items(CFG.lists.log,'$filter='+enc("APP eq 'PolySign'"))).sort((a,b)=>b.Id-a.Id).slice(0,100);
+  if(S.view!=='seg'||S.seg!=='log')return;
+  el.innerHTML='<div class="panel"><div class="panel-h">'+icon('alert')+'<h2>Últimos erros registrados</h2></div>'+(rows.length?'<div class="rows">'+rows.map(r=>'<div class="row"><div class="main"><div class="t">'+esc(r.MENSAGEM||'')+'</div><div class="meta">'+esc(dths(r.Title||r.Created))+' · '+esc(r.USUARIO||'')+' · tela '+esc(r.TELA||'—')+' · v'+esc(r.VERSAO||'')+(r.HTTP_STATUS?' · HTTP '+esc(r.HTTP_STATUS):'')+(r.REQUEST_ID?' · '+esc(r.REQUEST_ID):'')+'</div></div></div>').join('')+'</div>':'<div class="empty">Nenhum erro registrado.</div>')+'</div>';
+ }catch(e){el.innerHTML='<div class="panel"><div class="banner err"><span>'+esc(e.message)+'</span></div></div>';}
+}
+async function quemAcessa(url){const j=await api('/_api/web/GetFolderByServerRelativeUrl('+q(url)+')/ListItemAllFields/RoleAssignments?$expand=Member,RoleDefinitionBindings');
+ /* RoleTypeKind 1 = Acesso Limitado: aparece na pasta quando um arquivo dela é liberado para alguém, e não dá leitura da pasta */
+ return [...new Set(((j&&j.value)||[]).filter(r=>(r.RoleDefinitionBindings||[]).some(x=>x.RoleTypeKind!==1)).map(r=>(r.Member&&r.Member.Title)||'sem nome'))];}
+function tDiag(el){
+ el.innerHTML='<div class="panel"><div class="panel-h">'+icon('shield')+'<h2>Verificar ambiente</h2><div class="sp"><button class="btn sm primary" id="sg-run">'+icon('refresh')+'Verificar agora</button></div></div><div class="rows" id="sg-res"><div class="empty">Somente leitura: confere listas, pasta de arquivos e componentes do app.</div></div></div>'+
+  '<div class="panel"><div class="panel-h">'+icon('share')+'<h2>Teste de conversão Word → PDF</h2></div><div class="detail" style="margin:-6px 0 12px">Envia um Word para a pasta “'+esc(CFG.rasc)+'” e espera o fluxo do Power Automate devolver o PDF com o mesmo nome. É o mesmo caminho usado pelos modelos.</div>'+
+  '<div class="toolbar"><input type="file" id="sg-cf" accept=".docx" aria-label="Arquivo Word"><button class="btn primary" id="sg-cv">Testar conversão</button></div><div id="sg-cr" class="detail" role="status"></div></div>';
+ $('#sg-cv').onclick=async()=>{const f=$('#sg-cf').files[0],out=$('#sg-cr'),bt=$('#sg-cv');
+  if(!f||!/\.docx$/i.test(f.name)){toast('Escolha um arquivo .docx.','err');return;}
+  bt.disabled=true;const nome='TESTE_'+Date.now();
+  try{out.textContent='Enviando o Word…';let t=0;
+   const buf=await converter(await f.arrayBuffer(),nome,(sg,grav)=>{t=sg;out.textContent=grav?'O PDF apareceu, aguardando o fluxo terminar de gravar… '+sg+' s':'Word enviado. Aguardando o fluxo gerar o PDF… '+sg+' s';},()=>S.view==='seg'&&S.seg==='diag'&&document.body.contains(out));
+   if(!buf)return;
+   await loadPdfJs();const pdf=await pdfjs.getDocument({data:new Uint8Array(buf.slice(0)),isEvalSupported:false}).promise;
+   const u=URL.createObjectURL(new Blob([buf],{type:'application/pdf'}));
+   out.innerHTML='<span class="chip ok dot">Convertido</span> PDF com '+pdf.numPages+(pdf.numPages===1?' página':' páginas')+', em '+(t+5)+' s. <a href="'+u+'" target="_blank" rel="noopener">Abrir o PDF</a> e conferir se o layout ficou igual ao do Word.';
+  }catch(e){logApp(e,'seg.conv');out.innerHTML='<span class="chip err dot">Falhou</span> '+esc(e.message);}
+  finally{bt.disabled=false;}};
+ $('#sg-run').onclick=async()=>{const out=[],add=(ok,t,d)=>out.push('<div class="row"><div class="main"><div class="t">'+esc(t)+'</div><div class="meta">'+esc(d)+'</div></div><div class="act"><span class="chip '+(ok===null?'warn':ok?'ok':'err')+' dot">'+(ok===null?'Conferir':ok?'OK':'Falhou')+'</span></div></div>');
+  const res=$('#sg-res');res.innerHTML='<div class="empty">Verificando…</div>';
+  add(true,'Aplicativo','PolySign v'+APP_VERSION+' · build '+APP_BUILD);
+  add(!!(window.PS&&PS.sprest&&PS.mount&&PS.auth),'Core compartilhado','/core/polystell.js');
+  try{await loadPdfJs();add(true,'Leitor de PDF local',CFG.pdfjs);}catch(e){add(false,'Leitor de PDF local',e.message);}
+  try{await loadPdfLib();add(true,'Gerador da cópia assinada',CFG.pdflib);}catch(e){add(false,'Gerador da cópia assinada',e.message);}
+  try{await loadZip();add(true,'Preenchimento de modelos',CFG.jszip);}catch(e){add(false,'Preenchimento de modelos',e.message);}
+  add(true,'Usuário',DB.me.email+' · administrador');
+  for(const n of Object.values(CFG.lists)){try{const j=await api(L(n)+'?$select=Title,ItemCount');add(true,'Lista '+n,(j&&j.ItemCount!=null?j.ItemCount+' itens':'acessível'));}catch(e){add(false,'Lista '+n,e.message);}}
+  try{await api('/_api/web/GetFolderByServerRelativeUrl('+q(PS.cfg.sitePath+'/'+CFG.lib)+')?$select=Name,ItemCount');add(true,'Biblioteca '+CFG.lib,'acessível');}catch(e){add(false,'Biblioteca '+CFG.lib,e.message);}
+  /* "Permissões próprias" não quer dizer restrita: ao parar a herança, a pasta copia os grupos da biblioteca.
+     O OK só sai quando o app consegue listar quem acessa a pasta e pelo menos um grupo da biblioteca ficou de fora. */
+  const raiz=PS.cfg.sitePath+'/'+CFG.lib;let daBib=null;try{daBib=await quemAcessa(raiz);}catch(_){}
+  for(const p of [CFG.indiv,CFG.rasc]){try{const j=await api('/_api/web/GetFolderByServerRelativeUrl('+q(raiz+'/'+p)+')/ListItemAllFields?$select=HasUniqueRoleAssignments'),u=j&&j.HasUniqueRoleAssignments;
+    if(u===false){add(false,'Pasta '+p,'herda as permissões da biblioteca, então todos conseguem ler. Restrinja a pasta à gestão');continue;}
+    let quem=null;if(u===true){try{quem=await quemAcessa(raiz+'/'+p);}catch(_){}}
+    if(!quem||!daBib){add(null,'Pasta '+p,(u===true?'tem permissões próprias, mas o app não consegue listar quem tem acesso':'existe')+'. Confira no SharePoint se só a gestão lê a pasta');continue;}
+    const fora=daBib.filter(n=>!quem.includes(n));
+    add(fora.length>0,'Pasta '+p,fora.length?'acesso: '+quem.join(', ')+'. Sem acesso: '+fora.join(', '):'tem permissões próprias, mas com os mesmos grupos da biblioteca ('+quem.join(', ')+'). Remova quem não é da gestão');
+   }catch(e){add(e.status===404?false:null,'Pasta '+p,e.status===404?'pasta não encontrada na biblioteca':'não foi possível conferir as permissões pelo app. Confira no SharePoint se só a gestão lê a pasta');}}
+  const COLS={[CFG.lists.docs]:['NOME','CHAVE','AREA','CODIGO','REVISAO','TIPO','ARQUIVO','HASH','DECLARACAO','ATIVO','MODELO','CAMPOS'],
+   [CFG.lists.env]:['CODIGO_ENVIO','DOC','REVISAO','ARQUIVO','HASH','AREA','PESSOA','EMAIL','STATUS','DEST_ID','NOME_DOC','CODIGO_DOC','TIPO_DOC','DECLARACAO','LIBERACAO'],
+   [CFG.lists.sig]:['CODIGO_VERIFICACAO','ENVELOPE','DOC','REVISAO','HASH','NOME','EMAIL','METODO','DECLARACAO','DISPOSITIVO']};
+  for(const [n,need] of Object.entries(COLS)){try{const j=await api(L(n)+'/fields?$select=InternalName&$top=500');const have=new Set((j.value||[]).map(f=>f.InternalName));const falta=need.filter(c=>!have.has(c));
+    add(!falta.length,'Colunas de '+n,falta.length?'faltando: '+falta.join(', '):need.length+' colunas conferidas');}catch(e){add(false,'Colunas de '+n,e.message);}}
+  try{const j=await api(L(CFG.lists.sig)+'?$select=ItemCount'),vis=(await items(CFG.lists.sig)).length,tot=Number(j&&j.ItemCount);
+   add(!(tot>vis),'Assinaturas visíveis para a gestão',tot>vis?'o app enxerga '+vis+' de '+tot+'. Confira o acesso de leitura no nível do item da lista (deve ser “Ler todos os itens”)':vis+' de '+(isNaN(tot)?vis:tot));}catch(e){add(false,'Assinaturas visíveis para a gestão',e.message);}
+  add(DB.me.id!=null,'Identificador da sua conta',DB.me.id!=null?'nº '+DB.me.id+' no site':'não obtido');
+  add(DB.areasOk&&DB.areas.some(a=>isTrue(a.ATIVO)),'Áreas',DB.areasOk?DB.areas.filter(a=>isTrue(a.ATIVO)).length+' ativas':'lista de parâmetros indisponível');
+  const ks=DB.docs.map(d=>d.CHAVE),dup=ks.filter((k,i)=>ks.indexOf(k)!==i);add(!dup.length,'Chaves de documento exclusivas',dup.length?'repetidas: '+[...new Set(dup)].join(', '):ks.length+' documentos');
+  const semC=DB.docs.filter(d=>isModelo(d)&&!camposDe(d).length);add(!semC.length,'Modelos com campos',semC.length?'sem campos lidos: '+semC.map(d=>d.CHAVE).join(', '):DB.docs.filter(isModelo).length+' modelos');
+  for(const d of DB.docs.filter(x=>isModelo(x)&&isTrue(x.ATIVO))){try{const ok=await hashModelo(await download(d.ARQUIVO))===low(d.HASH);add(ok,'Modelo '+d.CHAVE,ok?'Word guardado confere com o cadastro':'o Word guardado não confere com o cadastro. Cadastre uma nova revisão do modelo');}catch(e){add(false,'Modelo '+d.CHAVE,e.message);}}
+  const semA=DB.docs.filter(d=>!DB.areas.some(a=>a.CHAVE===d.AREA));add(!semA.length,'Documentos com área válida',semA.length?'sem área cadastrada: '+semA.map(d=>d.CHAVE).join(', '):'todos');
+  if(S.view==='seg'&&S.seg==='diag')res.innerHTML=out.join('');};
+}
+
+/* ---------------- inicialização ---------------- */
+async function start(){
+ try{
+  PS.screens.loading('Carregando seus documentos…');
+  DB.me={name:acct.name||acct.username,email:low(acct.username),id:null};
+  const cu=await api('/_api/web/currentuser?$select=Id,Email,LoginName');if(!cu||cu.Id==null)throw new Error('Não foi possível identificar a sua conta no SharePoint.');DB.me.id=Number(cu.Id);
+  await loadAll();
+  UI=PS.mount({app:'PolySign',nav:buildNav(),current:S.view,onNav,account:acct});
   PS.auth.ready();
-  const back=document.querySelector('.ps-back');if(back)back.remove(); /* o hub é o próprio destino */
-  UI.page.innerHTML='<section id="view"></section>';
-  const ta=document.querySelector('.ps-topact');
-  if(ta)ta.insertAdjacentHTML('afterbegin','<button class="ps-iconbtn" id="btnRefresh" title="Recarregar o catálogo" aria-label="Atualizar">'+PS.icon('refresh')+'</button>');
-  const br=document.getElementById('btnRefresh');if(br)br.onclick=refreshData;
-  document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();const q=document.getElementById('hubQ');if(q){q.focus();q.select();}}});
-  render();
+  UI.setSync('ok','Atualizado às '+PS.fmt.hm(new Date()));
+  window.addEventListener('ps:session',()=>refresh());
+  draw();
  }catch(e){
-  console.error(e);try{logApp(e,'start');}catch(_){}
-  PS.screens.error('Não foi possível abrir seu ambiente','Verifique sua conexão e as permissões do catálogo (00_Catalogo_Apps). Se o problema persistir, contate a TI.',{retry:true,details:[String((e&&e.message)||e).slice(0,300)]});
+  console.error(e);
+  PS.screens.error('Não foi possível carregar','Confira se as listas do PolySign foram criadas e se você tem acesso a elas.',{retry:true,details:[String((e&&e.message)||e).slice(0,300)]});
  }
 }
-(async function boot(){
+(async()=>{
  try{
   PS.screens.loading('Validando acesso…');
   acct=await PS.auth.init();
-  if(!acct){PS.screens.login({app:'Polystell Apps',onLogin:()=>PS.auth.login(SCOPE_SP)});return;}
+  if(!acct){PS.screens.login({app:'PolySign',text:'Entre com a sua conta corporativa Microsoft para ler e assinar seus documentos.',onLogin:()=>PS.auth.login(SCOPE)});return;}
   await start();
- }catch(e){console.error(e);PS.screens.error('Falha na autenticação',String((e&&e.message)||e));}
+ }catch(e){PS.screens.error('Falha na autenticação',String((e&&e.message)||e));}
 })();
 </script>
 </body>
