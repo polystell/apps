@@ -45,7 +45,7 @@
 <script src="/core/polystell.js?v=5"></script>
 <script>
 'use strict';
-const APP_VERSION='0.3.3';const APP_BUILD='2026-12-07';
+const APP_VERSION='0.4.0';const APP_BUILD='2026-12-07';
 const {$,$$,esc,icon,toast,dialog}=PS;
 const CFG={
  spHost:'https://'+PS.cfg.siteHost,
@@ -57,6 +57,7 @@ const CFG={
  grupo:'GESTORES',
  pdfjs:'/core/vendor/pdf-4.10.38.min.js',
  pdfWorker:'/core/vendor/pdf-4.10.38.worker.min.js',
+ pdflib:'/core/vendor/pdf-lib-1.17.1.min.js',
  maxPdf:20*1024*1024,
  rasc:'Rascunhos',convMax:8*60*1000
 };
@@ -97,6 +98,8 @@ const dthz=v=>v?new Date(v).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit
 const dths=v=>v?new Date(v).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';
 async function sha256(buf){const h=await crypto.subtle.digest('SHA-256',buf);return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('');}
 function code(prefix){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=crypto.getRandomValues(new Uint8Array(12));let s='';r.forEach((b,i)=>{s+=A[b%A.length];if(i%4===3&&i<11)s+='-';});return prefix+'-'+s;}
+/* PDF completo: começa com %PDF- e termina com %%EOF. O SharePoint cria o arquivo vazio e só depois grava o conteúdo. */
+function pdfCompleto(buf){if(!buf||buf.byteLength<200)return false;const d=new TextDecoder('latin1');return d.decode(buf.slice(0,5))==='%PDF-'&&d.decode(buf.slice(Math.max(0,buf.byteLength-2048))).includes('%%EOF');}
 const isTrue=v=>v===true||v===1||/^(sim|yes|true|1)$/i.test(String(v));
 const docOf=k=>DB.docs.find(d=>d.CHAVE===k);
 const DECL_PADRAO='Declaro que li e compreendi este documento e me comprometo a cumpri-lo integralmente.';
@@ -264,18 +267,58 @@ async function assinar(env,d,decl){
  if(e2&&sigOf(e2)){S.view='done';S.envId=null;draw();toast('Documento assinado.');comprovante(e2);}
  else if(r==='check')toast('A assinatura não foi registrada. Tente novamente.','err');
 }
+function compRows(env){const s=sigOf(env),d=snap(env);
+ return [['Documento',d.nome],['Código · Revisão',d.codigo+' · '+(env.REVISAO||'—')],['Assinado por',s.NOME||env.PESSOA],['Conta',s._byEmail||s._byLogin||s.EMAIL||''],['Data e hora',dthz(s.Created)],['Método',s.METODO||'—'],
+  ['Declaração aceita',d.decl],['Envio',(env.CODIGO_ENVIO||'nº '+env.Id)+' · enviado em '+dth(env.Created)+(env._by?' por '+env._by:'')],['Código de verificação',s.CODIGO_VERIFICACAO],['Integridade (SHA-256)',s.HASH]];}
+const NOTA_COMP='Assinatura eletrônica realizada com autenticação pela conta corporativa Microsoft 365 do assinante. A autoria, a data e a hora são registradas pelo SharePoint da Polystell. O código de integridade identifica exatamente o arquivo que foi lido e assinado.';
+function baixar(bytes,nome){const u=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})),a=document.createElement('a');a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);}
+const nomeArq=(env,d,suf)=>(d.codigo||env.DOC).replace(/[^A-Za-z0-9_-]/g,'_')+'_R'+String(env.REVISAO||'').replace(/[^A-Za-z0-9]/g,'')+(suf||'')+'.pdf';
+async function originalConferido(env){const buf=await download(env.ARQUIVO);if(await sha256(buf)!==low(env.HASH))throw new Error('O arquivo guardado não confere com o que foi assinado. Avise a TI.');return buf;}
+let pdfLibReady=null;
+function loadPdfLib(){if(!pdfLibReady)pdfLibReady=PS.loadScript(CFG.pdflib).then(()=>{if(!window.PDFLib)throw new Error('Gerador de PDF não carregou.');}).catch(e=>{pdfLibReady=null;throw e;});return pdfLibReady;}
+/* as fontes padrão do PDF só têm Latin-1: troca o que estiver fora disso */
+const lat=t=>String(t==null?'':t).replace(/[–—]/g,'-').replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/…/g,'...').replace(/[^\x20-\x7e\xa0-\xff]/g,' ');
+function quebra(t,font,size,max){const out=[];let cur='';
+ for(const w of lat(t).split(/\s+/)){let p=w;
+  while(font.widthOfTextAtSize(p,size)>max){let i=p.length;while(i>1&&font.widthOfTextAtSize(p.slice(0,i),size)>max)i--;if(cur){out.push(cur);cur='';}out.push(p.slice(0,i));p=p.slice(i);}
+  const t2=cur?cur+' '+p:p;if(font.widthOfTextAtSize(t2,size)>max){out.push(cur);cur=p;}else cur=t2;}
+ if(cur)out.push(cur);return out;}
+/* cópia assinada: páginas originais com a marca da assinatura na margem + página de comprovante.
+   É gerada na hora a partir do original conferido pelo hash; a prova continua sendo o original + os registros. */
+async function pdfAssinado(env){
+ const s=sigOf(env);if(!s)throw new Error('Este envio não tem assinatura reconhecida.');
+ const d=snap(env),buf=await originalConferido(env);await loadPdfLib();
+ const {PDFDocument,StandardFonts,rgb,degrees}=PDFLib;
+ let pdf;try{pdf=await PDFDocument.load(buf);}catch(e){throw new Error('Não foi possível gerar a cópia assinada deste PDF. Baixe o original e o comprovante.');}
+ const f=await pdf.embedFont(StandardFonts.Helvetica),fb=await pdf.embedFont(StandardFonts.HelveticaBold),fm=await pdf.embedFont(StandardFonts.Courier);
+ const cinza=rgb(.36,.38,.44),tinta=rgb(.12,.13,.17),pages=pdf.getPages(),n=pages.length,rows=compRows(env);
+ const l1=lat('Assinado eletronicamente por '+(s.NOME||env.PESSOA)+' ('+(s._byEmail||s._byLogin||s.EMAIL||'')+') em '+dthz(s.Created)+' · PolySign '+s.CODIGO_VERIFICACAO);
+ const l2=lat(d.codigo+' rev. '+(env.REVISAO||'-')+' · SHA-256 do original: '+s.HASH);
+ pages.forEach((p,i)=>{const w=p.getWidth(),h=p.getHeight(),sz=Math.max(5,Math.min(6.5,(h-48)/Math.max(1,f.widthOfTextAtSize(l1+' · pág. 00/00',1))));
+  p.drawText(l1+' · pág. '+(i+1)+'/'+n,{x:w-15,y:24,size:sz,font:f,color:cinza,rotate:degrees(90)});
+  p.drawText(l2,{x:w-7,y:24,size:sz,font:f,color:cinza,rotate:degrees(90)});});
+ const pg=pdf.addPage([595.28,841.89]);let y=770;
+ pg.drawText(lat('Comprovante de assinatura eletrônica'),{x:56,y,size:17,font:fb,color:rgb(.05,.1,.25)});y-=20;
+ pg.drawText(lat('PolySign · Polystell do Brasil'),{x:56,y,size:10,font:f,color:cinza});y-=14;
+ pg.drawLine({start:{x:56,y},end:{x:539,y},thickness:.7,color:rgb(.84,.85,.88)});y-=28;
+ rows.forEach((r,i)=>{const mono=i>=rows.length-2,font=mono?fm:fb,size=mono?9.5:10.5;
+  pg.drawText(lat(r[0]),{x:56,y,size:9.5,font:f,color:cinza});
+  quebra(r[1],font,size,339).forEach(ln=>{pg.drawText(ln,{x:200,y,size,font,color:tinta});y-=15;});y-=8;});
+ y-=6;pg.drawLine({start:{x:56,y},end:{x:539,y},thickness:.7,color:rgb(.84,.85,.88)});y-=18;
+ quebra(NOTA_COMP+' Este arquivo é uma cópia do documento original com a marca da assinatura em cada página; o original, identificado pelo código de integridade acima, permanece guardado no PolySign.',f,8.5,483).forEach(ln=>{pg.drawText(ln,{x:56,y,size:8.5,font:f,color:cinza});y-=12.5;});
+ pdf.setTitle(lat(d.nome+' — assinado por '+(s.NOME||env.PESSOA)));pdf.setSubject(lat('PolySign '+s.CODIGO_VERIFICACAO));pdf.setProducer('PolySign');
+ return {bytes:await pdf.save(),nome:nomeArq(env,d,'_assinado_'+lat(s.NOME||env.PESSOA).trim().replace(/[^A-Za-z0-9]+/g,'_'))};
+}
 function comprovante(env){
- const s=sigOf(env);if(!s)return;const d=snap(env);
- const rows=[['Documento',d.nome],['Código · Revisão',d.codigo+' · '+(env.REVISAO||'—')],['Assinado por',s.NOME||env.PESSOA],['Conta',s._byEmail||s._byLogin||s.EMAIL||''],['Data e hora',dthz(s.Created)],['Método',s.METODO||'—'],
-  ['Declaração aceita',d.decl],['Envio',(env.CODIGO_ENVIO||'nº '+env.Id)+' · enviado em '+dth(env.Created)+(env._by?' por '+env._by:'')],['Código de verificação',s.CODIGO_VERIFICACAO],['Integridade (SHA-256)',s.HASH]];
+ const s=sigOf(env);if(!s)return;const d=snap(env),rows=compRows(env);
  const dl=mono=>rows.map((r,i)=>'<dt>'+esc(r[0])+'</dt><dd'+(mono&&i>=rows.length-2?' class="sg-mono"':'')+'>'+esc(r[1])+'</dd>').join('');
+ const tentar=fn=>async dlg=>{const bs=$$('.btn',dlg);bs.forEach(b=>b.disabled=true);try{await fn();}catch(e){logApp(e,'comprovante');toast(e.message,'err');}finally{bs.forEach(b=>b.disabled=false);}return false;};
  dialog({title:'Comprovante de assinatura',html:'<dl class="sg-kv">'+dl(true)+'</dl>',actions:[{label:'Imprimir',onClick:()=>{
    let p=$('#sg-print');if(!p){p=document.createElement('div');p.id='sg-print';document.body.appendChild(p);}
-   p.innerHTML='<h1>Comprovante de assinatura eletrônica</h1><p>PolySign · Polystell do Brasil</p><dl>'+dl(false)+'</dl><div class="fine">Assinatura eletrônica realizada com autenticação pela conta corporativa Microsoft 365 do assinante. A autoria, a data e a hora são registradas pelo SharePoint da Polystell. O código de integridade identifica exatamente o arquivo que foi lido e assinado.</div>';
+   p.innerHTML='<h1>Comprovante de assinatura eletrônica</h1><p>PolySign · Polystell do Brasil</p><dl>'+dl(false)+'</dl><div class="fine">'+esc(NOTA_COMP)+'</div>';
    window.print();return false;}},
-  {label:'Baixar documento',onClick:async()=>{try{const buf=await download(env.ARQUIVO);if(await sha256(buf)!==low(env.HASH)){toast('O arquivo guardado não confere com o que foi assinado. Avise a TI.','err');return false;}
-    const u=URL.createObjectURL(new Blob([buf],{type:'application/pdf'})),a=document.createElement('a');a.href=u;a.download=(d.codigo||env.DOC).replace(/[^A-Za-z0-9_-]/g,'_')+'_R'+String(env.REVISAO||'').replace(/[^A-Za-z0-9]/g,'')+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);}
-   catch(e){logApp(e,'comprovante');toast(e.message,'err');}return false;}},
+  {label:'Baixar original',onClick:tentar(async()=>baixar(await originalConferido(env),nomeArq(env,d)))},
+  {label:'Baixar assinado',onClick:tentar(async()=>{const r=await pdfAssinado(env);baixar(r.bytes,r.nome);})},
   {label:'Fechar',kind:'primary',value:null}]});
 }
 
@@ -485,7 +528,8 @@ function tDiag(el){
    let buf=null;
    while(Date.now()-t0<CFG.convMax){if(S.view!=='seg'||S.seg!=='diag'||!document.body.contains(out))return;
     out.textContent='Word enviado. Aguardando o fluxo gerar o PDF… '+seg()+' s';await PS.sleep(5000);
-    try{const r=await api('/_api/web/GetFileByServerRelativeUrl('+q(pasta+'/'+nome+'.pdf')+')/$value',{raw:true});buf=await r.arrayBuffer();break;}catch(e){if(e.status!==404)throw e;}}
+    try{const r=await api('/_api/web/GetFileByServerRelativeUrl('+q(pasta+'/'+nome+'.pdf')+')/$value',{raw:true});const b=await r.arrayBuffer();if(pdfCompleto(b)){buf=b;break;}
+     out.textContent='O PDF apareceu, aguardando o fluxo terminar de gravar… '+seg()+' s';}catch(e){if(e.status!==404)throw e;}}
    if(!buf){out.innerHTML='<span class="chip err dot">Sem PDF</span> O fluxo não devolveu o PDF em '+Math.round(CFG.convMax/60000)+' minutos. Confira no Power Automate se ele foi disparado e se gravou “'+esc(nome)+'.pdf” na pasta “'+esc(CFG.rasc)+'”.';return;}
    const t=seg();await loadPdfJs();const pdf=await pdfjs.getDocument({data:new Uint8Array(buf.slice(0)),isEvalSupported:false}).promise;
    const u=URL.createObjectURL(new Blob([buf],{type:'application/pdf'}));
@@ -497,6 +541,7 @@ function tDiag(el){
   add(true,'Aplicativo','PolySign v'+APP_VERSION+' · build '+APP_BUILD);
   add(!!(window.PS&&PS.sprest&&PS.mount&&PS.auth),'Core compartilhado','/core/polystell.js');
   try{await loadPdfJs();add(true,'Leitor de PDF local',CFG.pdfjs);}catch(e){add(false,'Leitor de PDF local',e.message);}
+  try{await loadPdfLib();add(true,'Gerador da cópia assinada',CFG.pdflib);}catch(e){add(false,'Gerador da cópia assinada',e.message);}
   add(true,'Usuário',DB.me.email+' · administrador');
   for(const n of Object.values(CFG.lists)){try{const j=await api(L(n)+'?$select=Title,ItemCount');add(true,'Lista '+n,(j&&j.ItemCount!=null?j.ItemCount+' itens':'acessível'));}catch(e){add(false,'Lista '+n,e.message);}}
   try{await api('/_api/web/GetFolderByServerRelativeUrl('+q(PS.cfg.sitePath+'/'+CFG.lib)+')?$select=Name,ItemCount');add(true,'Biblioteca '+CFG.lib,'acessível');}catch(e){add(false,'Biblioteca '+CFG.lib,e.message);}
