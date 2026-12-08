@@ -45,7 +45,7 @@
 <script src="/core/polystell.js?v=5"></script>
 <script>
 'use strict';
-const APP_VERSION='0.2.4';const APP_BUILD='2026-12-07';
+const APP_VERSION='0.3.1';const APP_BUILD='2026-12-07';
 const {$,$$,esc,icon,toast,dialog}=PS;
 const CFG={
  spHost:'https://'+PS.cfg.siteHost,
@@ -55,10 +55,10 @@ const CFG={
  lib:'10  App PolySign/10_Sign_Arquivos',
  adminKey:'polysign.admin',areaPrefix:'polysign.area.',
  grupo:'GESTORES',
- areasPadrao:[['TI','Tecnologia da Informação'],['RH','Recursos Humanos'],['QSMA','Qualidade, Segurança e Meio Ambiente']],
- pdfjs:'/core/vendor/pdf-3.11.174.min.js',
- pdfWorker:'/core/vendor/pdf-3.11.174.worker.min.js',
- maxPdf:20*1024*1024
+ pdfjs:'/core/vendor/pdf-4.10.38.min.js',
+ pdfWorker:'/core/vendor/pdf-4.10.38.worker.min.js',
+ maxPdf:20*1024*1024,
+ rasc:'Rascunhos',convMax:8*60*1000
 };
 const SCOPE=[CFG.spHost+'/AllSites.Write'];
 const DB={me:null,admin:false,areasMinhas:new Set(),areas:[],areasOk:true,acessos:[],docs:[],envs:[],sigs:[]};
@@ -79,9 +79,9 @@ async function api(path,{method='GET',body,headers={},raw=false}={}){
 }
 const L=n=>"/_api/web/lists/getbytitle('"+n+"')";
 const q=s=>"'"+String(s).replace(/'/g,"''")+"'";
-async function items(list,query){let url=L(list)+'/items?$select=*,Author/EMail,Author/Title&$expand=Author&$top=2000'+(query?'&'+query:''),out=[];
+async function items(list,query){let url=L(list)+'/items?$select=*,Author/EMail,Author/Title,Author/Name&$expand=Author&$top=2000'+(query?'&'+query:''),out=[];
  while(url){const j=await api(url);out.push(...(j.value||[]));const n=j['odata.nextLink'];url=n?n.replace(CFG.base,''):null;}
- return out.map(it=>({...it,_etag:it['odata.etag']||'',_byEmail:String(it.Author?.EMail||'').toLowerCase(),_by:it.Author?.Title||''}));}
+ return out.map(it=>({...it,_etag:it['odata.etag']||'',_byEmail:String(it.Author?.EMail||'').toLowerCase(),_byId:it.AuthorId!=null?Number(it.AuthorId):null,_byLogin:String(it.Author?.Name||'').split('|').pop().toLowerCase(),_by:it.Author?.Title||''}));}
 const addItem=(list,fields)=>api(L(list)+'/items',{method:'POST',body:fields});
 function mergeItem(list,it,fields){if(!it._etag)throw new Error('Versão do registro desconhecida — atualize a página.');
  return api(L(list)+'/items('+it.Id+')',{method:'POST',body:fields,headers:{'X-HTTP-Method':'MERGE','IF-MATCH':it._etag}});}
@@ -93,22 +93,36 @@ function logApp(e,tela){try{addItem(CFG.lists.log,{Title:new Date().toISOString(
 /* ---------------- utilitários ---------------- */
 const low=s=>String(s||'').trim().toLowerCase();
 const dth=v=>v?new Date(v).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+const dthz=v=>v?new Date(v).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'}):'—';
 const dths=v=>v?new Date(v).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';
 async function sha256(buf){const h=await crypto.subtle.digest('SHA-256',buf);return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('');}
 function code(prefix){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=crypto.getRandomValues(new Uint8Array(12));let s='';r.forEach((b,i)=>{s+=A[b%A.length];if(i%4===3&&i<11)s+='-';});return prefix+'-'+s;}
 const isTrue=v=>v===true||v===1||/^(sim|yes|true|1)$/i.test(String(v));
 const docOf=k=>DB.docs.find(d=>d.CHAVE===k);
-const docName=e=>{const d=docOf(e.DOC);return d?d.NOME:e.DOC;};
-/* assinatura só vale se foi criada pela própria pessoa do envelope (autor = SharePoint)
-   e sobre o mesmo arquivo (hash) */
-function sigOf(env){return DB.sigs.find(s=>String(s.ENVELOPE)===String(env.Id)&&s._byEmail===low(env.EMAIL)&&low(s.HASH)===low(env.HASH))||null;}
-const statusOf=env=>env.STATUS==='Cancelado'?'cancelado':sigOf(env)?'assinado':'pendente';
-const mine=()=>DB.envs.filter(e=>low(e.EMAIL)===DB.me.email);
+const DECL_PADRAO='Declaro que li e compreendi este documento e me comprometo a cumpri-lo integralmente.';
+const temDest=e=>e.DEST_ID!=null&&e.DEST_ID!=='';
+/* destinatário = identificador da conta no SharePoint (DEST_ID). Envios antigos, sem DEST_ID, caem no e-mail/login. */
+const isMine=e=>temDest(e)?(DB.me.id!=null&&Number(e.DEST_ID)===DB.me.id):low(e.EMAIL)===DB.me.email;
+const autorDe=(s,email)=>{const e=low(email);return !!e&&(s._byEmail===e||s._byLogin===e);};
+/* assinatura só vale se foi criada pela própria conta do destinatário (autor = SharePoint) e sobre o mesmo arquivo (hash) */
+const autorOk=(s,env)=>temDest(env)?(s._byId!=null&&s._byId===Number(env.DEST_ID)):autorDe(s,env.EMAIL);
+const sigValida=(s,env)=>String(s.ENVELOPE)===String(env.Id)&&autorOk(s,env)&&low(s.HASH)===low(env.HASH);
+function sigOf(env){return DB.sigs.find(s=>sigValida(s,env))||null;}
+/* desfecho único: uma assinatura válida sempre prevalece sobre o cancelamento */
+const statusOf=env=>sigOf(env)?'assinado':env.STATUS==='Cancelado'?'cancelado':'pendente';
+/* cópia histórica: nome, código, tipo e declaração valem como estavam quando o envio foi criado
+   (e, depois de assinado, a declaração é a que ficou gravada na assinatura) */
+function snap(env){const d=docOf(env.DOC)||{},sg=sigOf(env),cong=env.NOME_DOC!=null&&env.NOME_DOC!=='';
+ const nome=cong?env.NOME_DOC:(d.NOME||env.DOC),codigo=cong?(env.CODIGO_DOC||env.DOC):(d.CODIGO||env.DOC),tipo=cong?(env.TIPO_DOC||''):(d.TIPO||'');
+ return {nome,codigo,tipo,CODIGO:codigo,TIPO:tipo,decl:(sg&&sg.DECLARACAO)||(cong?(env.DECLARACAO||DECL_PADRAO):(d.DECLARACAO||DECL_PADRAO))};}
+const docName=e=>snap(e).nome;
+const mine=()=>DB.envs.filter(isMine);
 /* papéis: admin (TI) vê tudo; gestor vê só as áreas liberadas para ele na 00_Acessos.
    Isto é visibilidade — a barreira real é a permissão das listas 10_Sign_*. */
 const canManage=a=>DB.admin||(!!a&&DB.areasMinhas.has(a));
 const isGestor=()=>DB.admin||DB.areasMinhas.size>0;
 const managed=()=>DB.envs.filter(e=>canManage(e.AREA));
+const areaAtiva=k=>DB.areas.some(a=>a.CHAVE===k&&isTrue(a.ATIVO));
 const areasAtivas=()=>DB.areas.filter(a=>isTrue(a.ATIVO)&&canManage(a.CHAVE));
 const enc=encodeURIComponent;
 
@@ -118,7 +132,7 @@ const enc=encodeURIComponent;
 async function loadAcessos(){let url=L(CFG.lists.acessos)+'/items?$select=Id,APP,ATIVO,PESSOA/EMail,PESSOA/Title&$expand=PESSOA&$top=2000',out=[];
  while(url){const j=await api(url);out.push(...(j.value||[]));const n=j['odata.nextLink'];url=n?n.replace(CFG.base,''):null;}
  return out.filter(r=>r.PESSOA&&r.PESSOA.EMail).map(r=>({Id:r.Id,_etag:r['odata.etag']||'',APP:String(r.APP||'').trim(),ATIVO:!!r.ATIVO,Title:String(r.PESSOA.EMail).toLowerCase(),PESSOA:r.PESSOA.Title||r.PESSOA.EMail}));}
-async function ensureUser(email){const j=await api('/_api/web/ensureuser',{method:'POST',body:{logonName:'i:0#.f|membership|'+email}});if(!j||j.Id==null)throw new Error('Pessoa não encontrada no SharePoint.');return j.Id;}
+async function ensureUser(email,key){const j=await api('/_api/web/ensureuser',{method:'POST',body:{logonName:key||('i:0#.f|membership|'+email)}});if(!j||j.Id==null)throw new Error('Pessoa não encontrada no SharePoint.');return j.Id;}
 async function loadAll(){
  const me=DB.me.email;let admin=false;const minhas=new Set();
  let acc=[];
@@ -128,7 +142,7 @@ async function loadAll(){
  let areas=[],areasOk=true;
  try{areas=(await items(CFG.lists.params,'$filter='+enc("APP eq 'PolySign'"))).filter(p=>p.MODULO==='Areas'&&p.CHAVE).map(p=>({...p,CHAVE:String(p.CHAVE).trim().toUpperCase(),ATIVO:p.ATIVO!==false&&!/^(nao|não|false|0)$/i.test(String(p.ATIVO))}));}catch(e){areasOk=false;console.warn('Áreas indisponíveis:',e.message);}
  const E=CFG.lists.env;
- const envQ=admin?[items(E)]:[items(E,'$filter='+enc('EMAIL eq '+q(me))),...[...minhas].map(a=>items(E,'$filter='+enc('AREA eq '+q(a))))];
+ const envQ=admin?[items(E)]:[items(E,'$filter='+enc('EMAIL eq '+q(me))),...(DB.me.id!=null?[items(E,'$filter='+enc('DEST_ID eq '+DB.me.id))]:[]),...[...minhas].map(a=>items(E,'$filter='+enc('AREA eq '+q(a))))];
  const [docs,sigs,...parts]=await Promise.all([items(CFG.lists.docs),items(CFG.lists.sig),...envQ]);
  const byId=new Map();parts.flat().forEach(e=>byId.set(e.Id,e));
  const acessos=admin?acc.filter(a=>a.APP.toLowerCase().startsWith('polysign.')).map(a=>({...a,APP:a.APP.toLowerCase()===CFG.adminKey?CFG.adminKey:CFG.areaPrefix+a.APP.slice(CFG.areaPrefix.length).toUpperCase()})):[];
@@ -167,7 +181,7 @@ function draw(){
 function vPend(el){
  const list=mine().filter(e=>statusOf(e)==='pendente').sort((a,b)=>String(a.Created).localeCompare(String(b.Created)));
  el.innerHTML=head('Para assinar',list.length?'Leia cada documento até o fim e assine com a sua conta Microsoft.':'')+
-  (list.length?'<div class="sg-cards">'+list.map(e=>{const d=docOf(e.DOC)||{};
+  (list.length?'<div class="sg-cards">'+list.map(e=>{const d=snap(e);
    return '<article class="sg-card"><div class="tags"><span class="chip blue">'+esc(d.TIPO||'Documento')+'</span>'+(e.AREA?'<span class="chip">'+esc(e.AREA)+'</span>':'')+'<span class="chip warn dot">Aguardando sua assinatura</span></div>'+
     '<h3>'+esc(docName(e))+'</h3><div class="meta">'+esc((d.CODIGO||e.DOC)+' · Revisão '+(e.REVISAO||'—'))+'<br>Enviado em '+esc(dth(e.Created))+(e._by?' por '+esc(e._by):'')+'</div>'+
     '<button class="btn primary" data-open="'+e.Id+'">'+icon('edit')+'Ler e assinar</button></article>';}).join('')+'</div>'
@@ -177,7 +191,7 @@ function vPend(el){
 function vDone(el){
  const list=mine().filter(e=>statusOf(e)==='assinado').sort((a,b)=>String(sigOf(b).Created).localeCompare(String(sigOf(a).Created)));
  el.innerHTML=head('Assinados','Seus documentos assinados e os comprovantes.')+'<div class="panel">'+
-  (list.length?'<div class="rows">'+list.map(e=>{const s=sigOf(e),d=docOf(e.DOC)||{};
+  (list.length?'<div class="rows">'+list.map(e=>{const s=sigOf(e),d=snap(e);
    return '<div class="row"><div class="main"><div class="t">'+esc(docName(e))+'</div><div class="meta">'+esc((d.CODIGO||e.DOC)+' · Revisão '+(e.REVISAO||'—'))+' · Assinado em '+esc(dth(s.Created))+'</div></div>'+
    '<div class="act"><span class="chip ok dot">Assinado</span><button class="btn sm" data-view="'+e.Id+'">Ver documento</button><button class="btn sm" data-comp="'+e.Id+'">Comprovante</button></div></div>';}).join('')+'</div>'
   :'<div class="empty">Nenhum documento assinado ainda.</div>')+'</div>'+foot();
@@ -186,13 +200,13 @@ function vDone(el){
 }
 
 /* ---------------- leitura e assinatura ---------------- */
-let pdfReady=null;
-function loadPdfJs(){if(!pdfReady)pdfReady=PS.loadScript(CFG.pdfjs).then(()=>{if(!window.pdfjsLib)throw new Error('Leitor de PDF não carregou.');pdfjsLib.GlobalWorkerOptions.workerSrc=CFG.pdfWorker;}).catch(e=>{pdfReady=null;throw e;});return pdfReady;}
+let pdfReady=null,pdfjs=null;
+function loadPdfJs(){if(!pdfReady)pdfReady=import(CFG.pdfjs).then(m=>{if(!m||!m.getDocument)throw new Error('Leitor de PDF não carregou.');m.GlobalWorkerOptions.workerSrc=CFG.pdfWorker;pdfjs=m;}).catch(e=>{pdfReady=null;throw e;});return pdfReady;}
 async function vRead(el){
  const env=DB.envs.find(e=>e.Id===S.envId);
- if(!env||(low(env.EMAIL)!==DB.me.email&&!canManage(env.AREA))){S.view='pend';draw();return;}
- const d=docOf(env.DOC)||{},st=statusOf(env),own=low(env.EMAIL)===DB.me.email,canSign=own&&st==='pendente';
- const decl=d.DECLARACAO||'Declaro que li e compreendi o documento acima e me comprometo a cumpri-lo integralmente.';
+ if(!env||(!isMine(env)&&!canManage(env.AREA))){S.view='pend';draw();return;}
+ const d=snap(env),st=statusOf(env),own=isMine(env),canSign=own&&st==='pendente';
+ const decl=d.decl;
  el.innerHTML=head(docName(env),(d.CODIGO||env.DOC)+' · Revisão '+(env.REVISAO||'—'),'<button class="btn" id="sg-back">'+icon('back')+'Voltar</button>')+
   '<div class="sg-read"><div class="sg-doc" id="sg-doc" tabindex="0" aria-label="Documento"><div class="wait">Abrindo o documento…</div></div>'+
   '<aside class="sg-sideb"><div class="panel"><div class="panel-h">'+icon('shield')+'<h2>Assinatura</h2></div>'+
@@ -219,7 +233,8 @@ async function vRead(el){
   const h=await sha256(buf);
   if(h!==low(env.HASH)){box.innerHTML='<div class="wait">O arquivo não confere com o que foi enviado para assinatura.<br>Avise a TI.</div>';integ.innerHTML='<span class="chip err dot">Integridade não confirmada</span>';logApp(new Error('Hash divergente no envelope '+env.Id),'read');return;}
   integ.innerHTML='<span class="chip ok dot">Arquivo íntegro</span><div class="sg-mono" style="margin-top:6px;color:var(--muted)" title="SHA-256 do arquivo">'+esc(h.slice(0,16)+'…'+h.slice(-8))+'</div>';
-  const pdf=await pdfjsLib.getDocument({data:buf.slice(0)}).promise;if(!still())return;
+  /* isEvalSupported:false = sem execução de código vindo do PDF (defesa adicional à versão corrigida do leitor) */
+  const pdf=await pdfjs.getDocument({data:new Uint8Array(buf.slice(0)),isEvalSupported:false}).promise;if(!still())return;
   total=pdf.numPages;box.innerHTML='';const padX=parseFloat(getComputedStyle(box).paddingLeft)*2||0,w=Math.min(900,box.clientWidth-padX-4),dpr=Math.min(2,window.devicePixelRatio||1);
   for(let n=1;n<=total;n++){const pg=await pdf.getPage(n);if(!still())return;const vp0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:w/vp0.width*dpr});
    const c=document.createElement('canvas');c.width=Math.floor(vp.width);c.height=Math.floor(vp.height);c.style.width=Math.floor(vp.width/dpr)+'px';box.appendChild(c);
@@ -232,9 +247,9 @@ async function assinar(env,d,decl){
    try{
     /* defesa dupla: revalida no servidor antes de gravar */
     const [fresh]=await items(CFG.lists.env,'$filter='+encodeURIComponent('Id eq '+env.Id));
-    if(!fresh||fresh.STATUS==='Cancelado'||low(fresh.EMAIL)!==DB.me.email||low(fresh.HASH)!==low(env.HASH)){toast('Este envio não está mais disponível para assinatura.','err');return false;}
+    if(!fresh||fresh.STATUS==='Cancelado'||!isMine(fresh)||low(fresh.HASH)!==low(env.HASH)){toast('Este envio não está mais disponível para assinatura.','err');return false;}
     const ja=await items(CFG.lists.sig,'$filter='+encodeURIComponent('ENVELOPE eq '+q(String(env.Id))));
-    if(ja.some(s=>s._byEmail===DB.me.email)){return true;}
+    if(ja.some(s=>sigValida(s,fresh))){return true;}
     await addItem(CFG.lists.sig,{CODIGO_VERIFICACAO:code('PS'),ENVELOPE:String(env.Id),DOC:env.DOC,REVISAO:String(env.REVISAO||''),HASH:env.HASH,NOME:DB.me.name,EMAIL:DB.me.email,METODO:'Conta Microsoft 365',DECLARACAO:decl,DISPOSITIVO:navigator.userAgent.slice(0,255)});
     return true;
    }catch(e){logApp(e,'assinar');toast(e.uncertain?'Sem confirmação do servidor. Vamos conferir se a assinatura foi registrada.':e.message,'err');return e.uncertain?'check':false;}
@@ -245,26 +260,31 @@ async function assinar(env,d,decl){
  else if(r==='check')toast('A assinatura não foi registrada. Tente novamente.','err');
 }
 function comprovante(env){
- const s=sigOf(env);if(!s)return;const d=docOf(env.DOC)||{};
- const rows=[['Documento',docName(env)],['Código · Revisão',(d.CODIGO||env.DOC)+' · '+(env.REVISAO||'—')],['Assinado por',s.NOME||env.PESSOA],['Conta',s._byEmail],['Data e hora',dths(s.Created)],['Método',s.METODO||'—'],['Código de verificação',s.CODIGO_VERIFICACAO],['Integridade (SHA-256)',s.HASH]];
- const dl=mono=>rows.map((r,i)=>'<dt>'+esc(r[0])+'</dt><dd'+(mono&&i>=6?' class="sg-mono"':'')+'>'+esc(r[1])+'</dd>').join('');
+ const s=sigOf(env);if(!s)return;const d=snap(env);
+ const rows=[['Documento',d.nome],['Código · Revisão',d.codigo+' · '+(env.REVISAO||'—')],['Assinado por',s.NOME||env.PESSOA],['Conta',s._byEmail||s._byLogin||s.EMAIL||''],['Data e hora',dthz(s.Created)],['Método',s.METODO||'—'],
+  ['Declaração aceita',d.decl],['Envio',(env.CODIGO_ENVIO||'nº '+env.Id)+' · enviado em '+dth(env.Created)+(env._by?' por '+env._by:'')],['Código de verificação',s.CODIGO_VERIFICACAO],['Integridade (SHA-256)',s.HASH]];
+ const dl=mono=>rows.map((r,i)=>'<dt>'+esc(r[0])+'</dt><dd'+(mono&&i>=rows.length-2?' class="sg-mono"':'')+'>'+esc(r[1])+'</dd>').join('');
  dialog({title:'Comprovante de assinatura',html:'<dl class="sg-kv">'+dl(true)+'</dl>',actions:[{label:'Imprimir',onClick:()=>{
    let p=$('#sg-print');if(!p){p=document.createElement('div');p.id='sg-print';document.body.appendChild(p);}
    p.innerHTML='<h1>Comprovante de assinatura eletrônica</h1><p>PolySign · Polystell do Brasil</p><dl>'+dl(false)+'</dl><div class="fine">Assinatura eletrônica realizada com autenticação pela conta corporativa Microsoft 365 do assinante. A autoria, a data e a hora são registradas pelo SharePoint da Polystell. O código de integridade identifica exatamente o arquivo que foi lido e assinado.</div>';
-   window.print();return false;}},{label:'Fechar',kind:'primary',value:null}]});
+   window.print();return false;}},
+  {label:'Baixar documento',onClick:async()=>{try{const buf=await download(env.ARQUIVO);if(await sha256(buf)!==low(env.HASH)){toast('O arquivo guardado não confere com o que foi assinado. Avise a TI.','err');return false;}
+    const u=URL.createObjectURL(new Blob([buf],{type:'application/pdf'})),a=document.createElement('a');a.href=u;a.download=(d.codigo||env.DOC).replace(/[^A-Za-z0-9_-]/g,'_')+'_R'+String(env.REVISAO||'').replace(/[^A-Za-z0-9]/g,'')+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);}
+   catch(e){logApp(e,'comprovante');toast(e.message,'err');}return false;}},
+  {label:'Fechar',kind:'primary',value:null}]});
 }
 
 /* ---------------- administração: acompanhamento ---------------- */
 function vAcomp(el){
  const base=managed(),docsM=DB.docs.filter(d=>canManage(d.AREA));if(S.doc&&!docsM.some(d=>d.CHAVE===S.doc))S.doc='';
- const all=base.filter(e=>e.STATUS!=='Cancelado'&&(!S.doc||e.DOC===S.doc));
+ const all=base.filter(e=>statusOf(e)!=='cancelado'&&(!S.doc||e.DOC===S.doc));
  const ass=all.filter(e=>statusOf(e)==='assinado').length,pen=all.length-ass;
  const b=PS.norm(S.busca);
- const list=base.filter(e=>(!S.doc||e.DOC===S.doc)&&(S.filtro==='todos'?e.STATUS!=='Cancelado':statusOf(e)===S.filtro)&&(!b||PS.norm((e.PESSOA||'')+' '+(e.EMAIL||'')).includes(b)))
+ const list=base.filter(e=>(!S.doc||e.DOC===S.doc)&&(S.filtro==='todos'?statusOf(e)!=='cancelado':statusOf(e)===S.filtro)&&(!b||PS.norm((e.PESSOA||'')+' '+(e.EMAIL||'')+' '+(e.CODIGO_ENVIO||'')+' '+((sigOf(e)||{}).CODIGO_VERIFICACAO||'')).includes(b)))
   .sort((a,c)=>statusOf(a).localeCompare(statusOf(c))*-1||PS.norm(a.PESSOA).localeCompare(PS.norm(c.PESSOA)));
  el.innerHTML=head('Acompanhamento','Quem recebeu, quem assinou e quem está pendente.','<button class="btn" id="sg-upd">'+icon('refresh')+'Atualizar</button>')+
   '<div class="kpis"><div class="kpi"><b>'+all.length+'</b><span>Enviados</span></div><div class="kpi"><b>'+ass+'</b><span>Assinados</span></div><div class="kpi'+(pen?' alert':'')+'"><b>'+pen+'</b><span>Pendentes</span></div><div class="kpi"><b>'+(all.length?Math.round(ass/all.length*100):0)+'%</b><span>Adesão</span></div></div>'+
-  '<div class="panel"><div class="toolbar sg-toolbar"><input type="search" id="sg-q" placeholder="Buscar pessoa" value="'+esc(S.busca)+'" aria-label="Buscar pessoa">'+
+  '<div class="panel"><div class="toolbar sg-toolbar"><input type="search" id="sg-q" placeholder="Buscar pessoa ou código" value="'+esc(S.busca)+'" aria-label="Buscar pessoa ou código de verificação">'+
    '<select id="sg-d" aria-label="Documento"><option value="">Todos os documentos</option>'+docsM.map(d=>'<option value="'+esc(d.CHAVE)+'"'+(S.doc===d.CHAVE?' selected':'')+'>'+esc(d.NOME)+'</option>').join('')+'</select>'+
    '<div class="seg">'+[['todos','Todos'],['pendente','Pendentes'],['assinado','Assinados'],['cancelado','Cancelados']].map(x=>'<button data-f="'+x[0]+'" aria-pressed="'+(S.filtro===x[0])+'">'+x[1]+'</button>').join('')+'</div></div>'+
   (list.length?'<div class="rows">'+list.map(e=>{const st=statusOf(e),s=sigOf(e);
@@ -281,14 +301,18 @@ function vAcomp(el){
 async function cancelar(env){
  if(!env||!canManage(env.AREA)){toast('Sem permissão para esta área.','err');return;}
  const r=await dialog({title:'Cancelar envio',html:'<p>O documento deixa de aparecer para <b>'+esc(env.PESSOA||env.EMAIL)+'</b>. O registro do envio é mantido.</p>',
-  actions:[{label:'Voltar',value:false},{label:'Cancelar envio',kind:'danger solid',onClick:async()=>{try{await mergeItem(CFG.lists.env,env,{STATUS:'Cancelado'});return true;}catch(e){logApp(e,'cancelar');toast(e.message,'err');return false;}}}]});
- if(r){toast('Envio cancelado.');await refresh();}
+  actions:[{label:'Voltar',value:false},{label:'Cancelar envio',kind:'danger solid',onClick:async()=>{try{
+    /* defesa dupla: confere no servidor se a pessoa já assinou antes de cancelar */
+    const sg=await items(CFG.lists.sig,'$filter='+enc('ENVELOPE eq '+q(String(env.Id))));
+    if(sg.some(x=>sigValida(x,env))){toast('Este envio já foi assinado e não pode mais ser cancelado.','warn');return 'assinado';}
+    await mergeItem(CFG.lists.env,env,{STATUS:'Cancelado'});return true;}catch(e){logApp(e,'cancelar');toast(e.message,'err');return false;}}}]});
+ if(r){if(r===true)toast('Envio cancelado.');await refresh();}
 }
 
 /* ---------------- administração: enviar ---------------- */
 let pickT=null;
 function vEnviar(el){
- const ativos=DB.docs.filter(d=>isTrue(d.ATIVO)&&d.ARQUIVO&&d.HASH&&canManage(d.AREA));
+ const ativos=DB.docs.filter(d=>isTrue(d.ATIVO)&&d.ARQUIVO&&d.HASH&&canManage(d.AREA)&&areaAtiva(d.AREA));
  if(!ativos.some(d=>d.CHAVE===S.envDoc))S.envDoc=ativos[0]?ativos[0].CHAVE:'';
  el.innerHTML=head('Enviar para assinatura','Escolha o documento e as pessoas. Cada pessoa recebe um envio individual.')+
   (ativos.length?'<div class="panel" style="max-width:760px"><div class="field"><label for="sg-ed">Documento</label><select id="sg-ed">'+ativos.map(d=>'<option value="'+esc(d.CHAVE)+'"'+(S.envDoc===d.CHAVE?' selected':'')+'>'+esc((d.AREA?d.AREA+' · ':'')+d.NOME+' · Rev. '+d.REVISAO)+'</option>').join('')+'</select></div>'+
@@ -314,17 +338,20 @@ function vEnviar(el){
 async function buscarPessoas(t){
  const j=await api('/_api/SP.UI.ApplicationPages.ClientPeoplePickerWebServiceInterface.clientPeoplePickerSearchUser',{method:'POST',body:{queryParams:{QueryString:t,MaximumEntitySuggestions:12,AllowEmailAddresses:false,AllowOnlyEmailAddresses:false,PrincipalSource:15,PrincipalType:1,SharePointGroupID:0}}});
  let arr=j&&(j.value!=null?j.value:j);if(typeof arr==='string'){try{arr=JSON.parse(arr);}catch(_){arr=[];}}
- return (Array.isArray(arr)?arr:[]).map(p=>({nome:p.DisplayText||'',email:low(p.EntityData&&p.EntityData.Email)})).filter(p=>p.email&&p.nome);
+ return (Array.isArray(arr)?arr:[]).map(p=>({nome:p.DisplayText||'',email:low(p.EntityData&&p.EntityData.Email),key:String(p.Key||'')})).filter(p=>p.email&&p.nome);
 }
 async function enviar(){
  const d=docOf(S.envDoc);if(!d||!S.sel.length||busy)return;
  if(!canManage(d.AREA)||!isTrue(d.ATIVO)){toast('Sem permissão para enviar este documento.','err');return;}
+ if(!areaAtiva(d.AREA)){toast('A área deste documento está desativada.','err');return;}
  const ja=new Set(DB.envs.filter(e=>e.DOC===d.CHAVE&&String(e.REVISAO)===String(d.REVISAO)&&e.STATUS!=='Cancelado').map(e=>low(e.EMAIL)));
  const novos=S.sel.filter(p=>!ja.has(p.email)),pul=S.sel.length-novos.length;
  if(!novos.length){toast('Todas as pessoas escolhidas já receberam esta revisão.','warn');return;}
  const r=await dialog({title:'Confirmar envio',html:'<p><b>'+esc(d.NOME)+'</b> · Revisão '+esc(d.REVISAO)+'</p><p>'+novos.length+(novos.length>1?' pessoas vão':' pessoa vai')+' receber o documento para assinar.'+(pul?' '+pul+' já '+(pul>1?'tinham':'tinha')+' recebido e '+(pul>1?'ficam':'fica')+' de fora.':'')+'</p>',
   actions:[{label:'Voltar',value:false},{label:'Enviar',kind:'primary',onClick:async()=>{let n=0;
-   try{for(const p of novos){await addItem(CFG.lists.env,{CODIGO_ENVIO:code('ENV'),DOC:d.CHAVE,REVISAO:String(d.REVISAO),ARQUIVO:d.ARQUIVO,HASH:d.HASH,AREA:d.AREA||'',PESSOA:p.nome,EMAIL:p.email,STATUS:'Pendente'});n++;}return {n};}
+   try{for(const p of novos){const uid=await ensureUser(p.email,p.key);
+    await addItem(CFG.lists.env,{CODIGO_ENVIO:code('ENV'),DOC:d.CHAVE,REVISAO:String(d.REVISAO),ARQUIVO:d.ARQUIVO,HASH:d.HASH,AREA:d.AREA||'',PESSOA:p.nome,EMAIL:p.email,DEST_ID:uid,
+     NOME_DOC:d.NOME||d.CHAVE,CODIGO_DOC:d.CODIGO||'',TIPO_DOC:d.TIPO||'',DECLARACAO:d.DECLARACAO||DECL_PADRAO,STATUS:'Pendente'});n++;}return {n};}
    catch(e){logApp(e,'enviar');toast((n?n+' de '+novos.length+' enviados. ':'')+e.message,'err');return n?{n,parcial:true}:false;}}}]});
  if(!r)return;
  if(!r.parcial){S.sel=[];toast(r.n+(r.n>1?' envios criados.':' envio criado.'));}
@@ -348,6 +375,7 @@ function vDocs(el){
 async function docForm(doc){
  const novo=!doc,v=k=>esc(doc&&doc[k]!=null?doc[k]:'');const ars=areasAtivas();
  if(!DB.areasOk||(novo&&!ars.length)||(!novo&&!canManage(doc.AREA))){toast('Cadastro indisponível para a sua área.','err');return;}
+ if(!novo&&!areaAtiva(doc.AREA)){toast('A área deste documento está desativada.','err');return;}
  const r=await dialog({title:novo?'Novo documento':'Nova revisão',html:
   '<div class="field"><label for="f-a">Área responsável</label><select id="f-a"'+(novo?'':' disabled')+'>'+(novo?ars.map(a=>'<option value="'+esc(a.CHAVE)+'">'+esc(a.CHAVE+' · '+a.VALOR)+'</option>').join(''):'<option>'+esc(doc.AREA||'Sem área')+'</option>')+'</select></div>'+
   '<div class="field"><label for="f-n">Nome</label><input type="text" id="f-n" maxlength="150" value="'+v('NOME')+'"></div>'+
@@ -355,7 +383,7 @@ async function docForm(doc){
   '<div class="field"><label for="f-t">Tipo</label><select id="f-t">'+['Política','Termo','Procedimento'].map(t=>'<option'+(doc&&doc.TIPO===t?' selected':'')+'>'+t+'</option>').join('')+'</select></div></div>'+
   '<div class="grid2"><div class="field"><label for="f-c">Código</label><input type="text" id="f-c" maxlength="40" value="'+v('CODIGO')+'" placeholder="POL-TI-01"></div>'+
   '<div class="field"><label for="f-r">Revisão</label><input type="text" id="f-r" maxlength="10" value="" placeholder="'+(doc?'atual: '+esc(doc.REVISAO||'—'):'00')+'"></div></div>'+
-  '<div class="field"><label for="f-d">Declaração de aceite</label><textarea id="f-d" maxlength="2000">'+(doc&&doc.DECLARACAO?esc(doc.DECLARACAO):'Declaro que li e compreendi este documento e me comprometo a cumpri-lo integralmente.')+'</textarea></div>'+
+  '<div class="field"><label for="f-d">Declaração de aceite</label><textarea id="f-d" maxlength="2000">'+(doc&&doc.DECLARACAO?esc(doc.DECLARACAO):esc(DECL_PADRAO))+'</textarea></div>'+
   '<div class="field"><label for="f-f">Arquivo PDF</label><input type="file" id="f-f" accept="application/pdf,.pdf"><span class="hint">É este arquivo, exatamente, que as pessoas vão ler e assinar.</span></div>',
   actions:[{label:'Cancelar',value:false},{label:'Salvar',kind:'primary',onClick:async dlg=>{
    const g=id=>dlg.querySelector('#'+id),nome=g('f-n').value.trim(),chave=(novo?g('f-k').value:doc.CHAVE).trim().toUpperCase().replace(/[^A-Z0-9_-]/g,''),rev=g('f-r').value.trim(),f=g('f-f').files[0],area=novo?g('f-a').value:doc.AREA;
@@ -409,7 +437,7 @@ async function acessoForm(p){
    if(p.email===DB.me.email&&!want.has(CFG.adminKey)){toast('Você não pode remover o seu próprio acesso de administrador.','err');return false;}
    try{
     for(const [k] of opts){const rows=DB.acessos.filter(a=>low(a.Title)===p.email&&a.APP===k),on=rows.some(a=>isTrue(a.ATIVO)),w=want.has(k);
-     if(w&&!on){if(rows[0])await mergeItem(CFG.lists.acessos,rows[0],{ATIVO:true});else await addItem(CFG.lists.acessos,{Title:p.email,APP:k,ATIVO:true,PESSOAId:await ensureUser(p.email)});}
+     if(w&&!on){if(rows[0])await mergeItem(CFG.lists.acessos,rows[0],{ATIVO:true});else await addItem(CFG.lists.acessos,{Title:p.email,APP:k,ATIVO:true,PESSOAId:await ensureUser(p.email,p.key)});}
      if(!w&&on){for(const a of rows.filter(a=>isTrue(a.ATIVO)))await mergeItem(CFG.lists.acessos,a,{ATIVO:false});}}
    }catch(e){logApp(e,'seg.acessos');toast(e.message,'err');return false;}
    return true;}}]});
@@ -418,12 +446,11 @@ async function acessoForm(p){
  await refresh();
 }
 function tAreas(el){
- el.innerHTML='<div class="panel"><div class="panel-h">'+icon('grid')+'<h2>Áreas</h2><div class="sp">'+(DB.areas.length||!DB.areasOk?'':'<button class="btn sm" id="sg-seed">Criar TI, RH e QSMA</button>')+'<button class="btn sm primary" id="sg-na">'+icon('plus')+'Nova área</button></div></div>'+
+ el.innerHTML='<div class="panel"><div class="panel-h">'+icon('grid')+'<h2>Áreas</h2><div class="sp"><button class="btn sm primary" id="sg-na">'+icon('plus')+'Nova área</button></div></div>'+
   (DB.areasOk?'':'<div class="banner err"><span>A lista de parâmetros não respondeu. Atualize antes de alterar as áreas.</span></div>')+
   (DB.areas.length?'<div class="rows">'+DB.areas.map(a=>{const nd=DB.docs.filter(d=>d.AREA===a.CHAVE).length;return '<div class="row"><div class="main"><div class="t">'+esc(a.CHAVE)+' · '+esc(a.VALOR)+'</div><div class="meta">'+nd+(nd===1?' documento':' documentos')+'</div></div><div class="act">'+(isTrue(a.ATIVO)?'<span class="chip ok dot">Ativa</span>':'<span class="chip">Inativa</span>')+'<button class="btn sm" data-at="'+a.Id+'">'+(isTrue(a.ATIVO)?'Desativar':'Ativar')+'</button></div></div>';}).join('')+'</div>':'<div class="empty">Nenhuma área cadastrada.</div>')+
   '</div><div class="note">Desativar uma área impede novos documentos e novos envios nela. O que já foi enviado e assinado continua disponível.</div>';
  const novaArea=(sigla,nome)=>addItem(CFG.lists.params,{APP:'PolySign',MODULO:'Areas',CHAVE:sigla,VALOR:nome,ATIVO:true,DESCRICAO:'Área dona de documentos no PolySign'});
- const sd=$('#sg-seed');if(sd)sd.onclick=async()=>{if(!DB.areasOk||DB.areas.length)return;sd.disabled=true;try{for(const [k,n] of CFG.areasPadrao)await novaArea(k,n);toast('Áreas criadas.');}catch(e){logApp(e,'seg.areas');toast(e.message,'err');}await refresh();};
  $('#sg-na').onclick=async()=>{if(!DB.areasOk){toast('Atualize a página antes de criar áreas.','err');return;}
   const r=await dialog({title:'Nova área',html:'<div class="field"><label for="a-k">Sigla</label><input type="text" id="a-k" maxlength="12" placeholder="FIN"><span class="hint">De 2 a 12 letras ou números, sem espaços. Não muda depois.</span></div><div class="field"><label for="a-n">Nome</label><input type="text" id="a-n" maxlength="80" placeholder="Financeiro"></div>',
    actions:[{label:'Cancelar',value:false},{label:'Criar área',kind:'primary',onClick:async dlg=>{const k=dlg.querySelector('#a-k').value.trim().toUpperCase(),n=dlg.querySelector('#a-n').value.trim();
@@ -441,7 +468,25 @@ async function tLog(el){
  }catch(e){el.innerHTML='<div class="panel"><div class="banner err"><span>'+esc(e.message)+'</span></div></div>';}
 }
 function tDiag(el){
- el.innerHTML='<div class="panel"><div class="panel-h">'+icon('shield')+'<h2>Verificar ambiente</h2><div class="sp"><button class="btn sm primary" id="sg-run">'+icon('refresh')+'Verificar agora</button></div></div><div class="rows" id="sg-res"><div class="empty">Somente leitura: confere listas, pasta de arquivos e componentes do app.</div></div></div>';
+ el.innerHTML='<div class="panel"><div class="panel-h">'+icon('shield')+'<h2>Verificar ambiente</h2><div class="sp"><button class="btn sm primary" id="sg-run">'+icon('refresh')+'Verificar agora</button></div></div><div class="rows" id="sg-res"><div class="empty">Somente leitura: confere listas, pasta de arquivos e componentes do app.</div></div></div>'+
+  '<div class="panel"><div class="panel-h">'+icon('share')+'<h2>Teste de conversão Word → PDF</h2></div><div class="detail" style="margin:-6px 0 12px">Envia um Word para a pasta “'+esc(CFG.rasc)+'” e espera o fluxo do Power Automate devolver o PDF com o mesmo nome. Serve para validar o fluxo antes de criar modelos.</div>'+
+  '<div class="toolbar"><input type="file" id="sg-cf" accept=".docx" aria-label="Arquivo Word"><button class="btn primary" id="sg-cv">Testar conversão</button></div><div id="sg-cr" class="detail" role="status"></div></div>';
+ $('#sg-cv').onclick=async()=>{const f=$('#sg-cf').files[0],out=$('#sg-cr'),bt=$('#sg-cv');
+  if(!f||!/\.docx$/i.test(f.name)){toast('Escolha um arquivo .docx.','err');return;}
+  bt.disabled=true;const pasta=PS.cfg.sitePath+'/'+CFG.lib+'/'+CFG.rasc,nome='TESTE_'+Date.now(),t0=Date.now(),seg=()=>Math.round((Date.now()-t0)/1000);
+  try{out.textContent='Enviando o Word…';
+   try{await api('/_api/web/GetFolderByServerRelativeUrl('+q(PS.cfg.sitePath+'/'+CFG.lib)+')/Folders/add('+q(CFG.rasc)+')',{method:'POST'});}catch(_){}
+   await api('/_api/web/GetFolderByServerRelativeUrl('+q(pasta)+')/Files/add(url='+q(nome+'.docx')+',overwrite=false)',{method:'POST',body:await f.arrayBuffer()});
+   let buf=null;
+   while(Date.now()-t0<CFG.convMax){if(S.view!=='seg'||S.seg!=='diag'||!document.body.contains(out))return;
+    out.textContent='Word enviado. Aguardando o fluxo gerar o PDF… '+seg()+' s';await PS.sleep(5000);
+    try{const r=await api('/_api/web/GetFileByServerRelativeUrl('+q(pasta+'/'+nome+'.pdf')+')/$value',{raw:true});buf=await r.arrayBuffer();break;}catch(e){if(e.status!==404)throw e;}}
+   if(!buf){out.innerHTML='<span class="chip err dot">Sem PDF</span> O fluxo não devolveu o PDF em '+Math.round(CFG.convMax/60000)+' minutos. Confira no Power Automate se ele foi disparado e se gravou “'+esc(nome)+'.pdf” na pasta “'+esc(CFG.rasc)+'”.';return;}
+   const t=seg();await loadPdfJs();const pdf=await pdfjs.getDocument({data:new Uint8Array(buf.slice(0)),isEvalSupported:false}).promise;
+   const u=URL.createObjectURL(new Blob([buf],{type:'application/pdf'}));
+   out.innerHTML='<span class="chip ok dot">Convertido</span> PDF com '+pdf.numPages+(pdf.numPages===1?' página':' páginas')+', em '+t+' s. <a href="'+u+'" target="_blank" rel="noopener">Abrir o PDF</a> e conferir se o layout ficou igual ao do Word.';
+  }catch(e){logApp(e,'seg.conv');out.innerHTML='<span class="chip err dot">Falhou</span> '+esc(e.message);}
+  finally{bt.disabled=false;}};
  $('#sg-run').onclick=async()=>{const out=[],add=(ok,t,d)=>out.push('<div class="row"><div class="main"><div class="t">'+esc(t)+'</div><div class="meta">'+esc(d)+'</div></div><div class="act"><span class="chip '+(ok?'ok':'err')+' dot">'+(ok?'OK':'Falhou')+'</span></div></div>');
   const res=$('#sg-res');res.innerHTML='<div class="empty">Verificando…</div>';
   add(true,'Aplicativo','PolySign v'+APP_VERSION+' · build '+APP_BUILD);
@@ -450,6 +495,12 @@ function tDiag(el){
   add(true,'Usuário',DB.me.email+' · administrador');
   for(const n of Object.values(CFG.lists)){try{const j=await api(L(n)+'?$select=Title,ItemCount');add(true,'Lista '+n,(j&&j.ItemCount!=null?j.ItemCount+' itens':'acessível'));}catch(e){add(false,'Lista '+n,e.message);}}
   try{await api('/_api/web/GetFolderByServerRelativeUrl('+q(PS.cfg.sitePath+'/'+CFG.lib)+')?$select=Name,ItemCount');add(true,'Biblioteca '+CFG.lib,'acessível');}catch(e){add(false,'Biblioteca '+CFG.lib,e.message);}
+  const COLS={[CFG.lists.docs]:['NOME','CHAVE','AREA','CODIGO','REVISAO','TIPO','ARQUIVO','HASH','DECLARACAO','ATIVO'],
+   [CFG.lists.env]:['CODIGO_ENVIO','DOC','REVISAO','ARQUIVO','HASH','AREA','PESSOA','EMAIL','STATUS','DEST_ID','NOME_DOC','CODIGO_DOC','TIPO_DOC','DECLARACAO'],
+   [CFG.lists.sig]:['CODIGO_VERIFICACAO','ENVELOPE','DOC','REVISAO','HASH','NOME','EMAIL','METODO','DECLARACAO','DISPOSITIVO']};
+  for(const [n,need] of Object.entries(COLS)){try{const j=await api(L(n)+'/fields?$select=InternalName&$top=500');const have=new Set((j.value||[]).map(f=>f.InternalName));const falta=need.filter(c=>!have.has(c));
+    add(!falta.length,'Colunas de '+n,falta.length?'faltando: '+falta.join(', '):need.length+' colunas conferidas');}catch(e){add(false,'Colunas de '+n,e.message);}}
+  add(DB.me.id!=null,'Identificador da sua conta',DB.me.id!=null?'nº '+DB.me.id+' no site':'não obtido');
   add(DB.areasOk&&DB.areas.some(a=>isTrue(a.ATIVO)),'Áreas',DB.areasOk?DB.areas.filter(a=>isTrue(a.ATIVO)).length+' ativas':'lista de parâmetros indisponível');
   const ks=DB.docs.map(d=>d.CHAVE),dup=ks.filter((k,i)=>ks.indexOf(k)!==i);add(!dup.length,'Chaves de documento exclusivas',dup.length?'repetidas: '+[...new Set(dup)].join(', '):ks.length+' documentos');
   const semA=DB.docs.filter(d=>!DB.areas.some(a=>a.CHAVE===d.AREA));add(!semA.length,'Documentos com área válida',semA.length?'sem área cadastrada: '+semA.map(d=>d.CHAVE).join(', '):'todos');
@@ -460,7 +511,8 @@ function tDiag(el){
 async function start(){
  try{
   PS.screens.loading('Carregando seus documentos…');
-  DB.me={name:acct.name||acct.username,email:low(acct.username)};
+  DB.me={name:acct.name||acct.username,email:low(acct.username),id:null};
+  const cu=await api('/_api/web/currentuser?$select=Id,Email,LoginName');if(!cu||cu.Id==null)throw new Error('Não foi possível identificar a sua conta no SharePoint.');DB.me.id=Number(cu.Id);
   await loadAll();
   UI=PS.mount({app:'PolySign',nav:buildNav(),current:S.view,onNav,account:acct});
   PS.auth.ready();
