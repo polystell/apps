@@ -40,6 +40,8 @@
 :is(.ps-page,.ps-dlg) .sg-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 :is(.ps-page,.ps-dlg) .sg-kv.wide{grid-template-columns:110px 1fr}
 :is(.ps-page,.ps-dlg) .sg-kv .pre{white-space:pre-line}
+:is(.ps-page,.ps-dlg) .sg-vres{margin-bottom:14px}
+:is(.ps-page,.ps-dlg) .sg-vres .detail{margin-top:8px}
 .ps-page{display:flex;flex-direction:column}
 #sg-print{display:none}
 @media(max-width:1100px){:is(.ps-page,.ps-dlg) .sg-read{grid-template-columns:1fr}:is(.ps-page,.ps-dlg) .sg-sideb{position:static}:is(.ps-page,.ps-dlg) .sg-doc{height:62vh}}
@@ -52,7 +54,7 @@
 <script src="/core/polystell.js?v=5"></script>
 <script>
 'use strict';
-const APP_VERSION='0.5.4';const APP_BUILD='2026-12-08';
+const APP_VERSION='0.6.1';const APP_BUILD='2026-12-09';
 const {$,$$,esc,icon,toast,dialog}=PS;
 const CFG={
  spHost:'https://'+PS.cfg.siteHost,
@@ -77,10 +79,19 @@ const DB={me:null,admin:false,areasMinhas:new Set(),areas:[],areasOk:true,acesso
 /* parâmetros de comportamento (linhas do PolySign na 00_Parametros_Apps, MODULO = Config).
    Todo parâmetro novo entra aqui; chave que só existe no código é configuração oculta. */
 const PARAMS=[{chave:'BAIXAR_ORIGINAL',rotulo:'Colaborador pode baixar o documento original',padrao:false,
- desc:'Desligado, quem assina só baixa a cópia com a marca da assinatura em todas as páginas. A gestão da área sempre pode baixar o original.'}];
+ desc:'Desligado, quem assina só baixa a cópia com a marca da assinatura em todas as páginas. A gestão da área sempre pode baixar o original.'},
+ {chave:'COPIA_POR_EMAIL',rotulo:'Guardar a cópia assinada para envio por e-mail',padrao:false,
+ desc:'Ligado, o app anexa a cópia assinada ao registro da assinatura logo depois de assinar, e o fluxo “Assinatura registrada” a envia por e-mail para quem assinou. Ligue só depois de ajustar o fluxo.'},
+ {chave:'AVISO_JURIDICO',rotulo:'Avisar a gestão sobre a validação jurídica ao abrir o app',padrao:true,
+ desc:'Ligado, quem cadastra e envia documentos vê, ao abrir o PolySign, o lembrete de confirmar com o jurídico se o documento pode ter assinatura eletrônica.'}];
+const AVISO_JUR='A assinatura do PolySign é eletrônica: identifica a pessoa pela conta corporativa Microsoft 365 e registra a data, a hora e o arquivo assinado. Antes de cadastrar ou enviar um documento, confirme com o jurídico se ele pode ser assinado dessa forma. Documentos que criam obrigação financeira, trabalhista ou contratual pedem essa validação caso a caso.';
+/* lembrete para quem cadastra e envia; uma vez por sessão. Se os parâmetros não carregaram, o aviso aparece (comportamento mais cauteloso) */
+function avisoJuridico(){if(!isGestor()||(DB.areasOk&&!param('AVISO_JURIDICO')))return;
+ try{if(sessionStorage.getItem('psAvisoJur'))return;}catch(_){}
+ dialog({title:'Antes de enviar documentos',html:'<p>'+esc(AVISO_JUR)+'</p>',actions:[{label:'Estou ciente',kind:'primary',value:true}]}).then(()=>{try{sessionStorage.setItem('psAvisoJur','1');}catch(_){}});}
 /* fail closed: se a lista de parâmetros não respondeu, vale o comportamento mais restrito */
 function param(chave){const p=PARAMS.find(x=>x.chave===chave);if(!p||!DB.areasOk)return false;const r=DB.cfg.find(x=>x.CHAVE===chave);return r?/^(sim|true|1)$/i.test(String(r.VALOR).trim()):p.padrao;}
-const S={view:'pend',envId:null,filtro:'todos',doc:'',busca:'',sel:[],envDoc:'',seg:'acessos',vals:{},prev:null,gerando:false};
+const S={view:'pend',envId:null,filtro:'todos',doc:'',busca:'',sel:[],envDoc:'',seg:'acessos',vals:{},prev:null,gerando:false,val:{cod:'',res:null}};
 let UI=null,acct=null,busy=false;
 
 /* ---------------- transporte (SharePoint REST pelo core) ---------------- */
@@ -190,11 +201,12 @@ async function refresh(){if(busy)return;busy=true;UI.setSync('ok','Atualizando�
 function buildNav(){return [
  {id:'pend',label:'Para assinar',icon:'edit',section:'Meus documentos'},
  {id:'done',label:'Assinados',icon:'approve',section:'Meus documentos'},
+ {id:'valid',label:'Validar documento',icon:'shield',section:'Meus documentos'},
  {id:'acomp',label:'Acompanhamento',icon:'chart',section:'Gestão',hidden:!isGestor()},
  {id:'enviar',label:'Enviar para assinatura',icon:'share',section:'Gestão',hidden:!isGestor()},
  {id:'docs',label:'Documentos',icon:'box',section:'Gestão',hidden:!isGestor()},
  {id:'seg',label:'Segurança (TI)',icon:'gear',section:'Administração',hidden:!DB.admin}];}
-const TITLES={pend:'Para assinar',done:'Assinados',read:'Leitura e assinatura',acomp:'Acompanhamento',enviar:'Enviar para assinatura',docs:'Documentos',seg:'Segurança (TI)'};
+const TITLES={pend:'Para assinar',done:'Assinados',valid:'Validar documento',read:'Leitura e assinatura',acomp:'Acompanhamento',enviar:'Enviar para assinatura',docs:'Documentos',seg:'Segurança (TI)'};
 function onNav(id){S.gerando=false;if(S.prev)descartarPrevia();if(['acomp','enviar','docs'].includes(id)&&!isGestor())id='pend';if(id==='seg'&&!DB.admin)id='pend';S.view=id;S.envId=null;draw();}
 function head(t,p,right){return '<div class="ps-pagehead"><div><h1>'+esc(t)+'</h1>'+(p?'<p>'+esc(p)+'</p>':'')+'</div>'+(right||'')+'</div>';}
 function foot(){return '<footer class="sg-foot"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Neste aplicativo, você vê apenas os documentos enviados para você. Precisa de acesso ou de um ajuste? Fale com a TI.<span style="margin-left:auto;white-space:nowrap" title="build '+APP_BUILD+'">PolySign · v'+APP_VERSION+'</span></footer>';}
@@ -205,7 +217,7 @@ function draw(){
  const cnt={pend:pend?{n:pend,alert:true}:0};
  if(isGestor())cnt.acomp=managed().filter(e=>statusOf(e)==='pendente').length;
  UI.setCounts(cnt);
- const fn={pend:vPend,done:vDone,read:vRead,acomp:vAcomp,enviar:vEnviar,docs:vDocs,seg:vSeg}[v]||vPend;
+ const fn={pend:vPend,done:vDone,valid:vValid,read:vRead,acomp:vAcomp,enviar:vEnviar,docs:vDocs,seg:vSeg}[v]||vPend;
  fn(UI.page);
 }
 
@@ -287,15 +299,22 @@ async function assinar(env,d,decl){
     const ja=await items(CFG.lists.sig,'$filter='+encodeURIComponent('ENVELOPE eq '+q(String(env.Id))));
     if(ja.some(s=>sigValida(s,fresh))){return true;}
     await addItem(CFG.lists.sig,{CODIGO_VERIFICACAO:code('PS'),ENVELOPE:String(env.Id),DOC:env.DOC,REVISAO:String(env.REVISAO||''),HASH:env.HASH,NOME:DB.me.name,EMAIL:DB.me.email,METODO:'Conta Microsoft 365',DECLARACAO:decl,DISPOSITIVO:navigator.userAgent.slice(0,255)});
-    return true;
+    return 'novo';
    }catch(e){logApp(e,'assinar');toast(e.uncertain?'Sem confirmação do servidor. Vamos conferir se a assinatura foi registrada.':e.message,'err');return e.uncertain?'check':false;}
   }}]});
  if(!r)return;
  await refresh();const e2=DB.envs.find(x=>x.Id===env.Id);
- if(e2&&sigOf(e2)){S.view='done';S.envId=null;draw();toast('Documento assinado.');comprovante(e2);}
+ if(e2&&sigOf(e2)){S.view='done';S.envId=null;draw();toast('Documento assinado.');comprovante(e2);if(r==='novo'&&param('COPIA_POR_EMAIL'))guardarCopia(e2);}
  else if(r==='check')toast('A assinatura não foi registrada. Tente novamente.','err');
 }
-function compRows(env){const s=sigOf(env),d=snap(env);
+/* cópia assinada para o e-mail: o app anexa o PDF ao próprio registro da assinatura, e o fluxo "Assinatura registrada" envia o anexo.
+   Só funciona nos primeiros instantes, enquanto o fluxo ainda não travou o registro; se falhar, a assinatura não é afetada. */
+async function guardarCopia(env){const s=sigOf(env);if(!s)return;
+ try{const p=await pdfAssinado(env),b=p.bytes;
+  await api(L(CFG.lists.sig)+'/items('+Number(s.Id)+')/AttachmentFiles/add(FileName='+q(p.nome)+')',{method:'POST',body:b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)});
+  toast('A cópia assinada vai chegar no seu e-mail em alguns minutos.');
+ }catch(e){logApp(e,'copia.email');toast('Não foi possível preparar a cópia para o e-mail. Você pode baixá-la em Assinados.','warn');}}
+function compRows(env,sx){const s=sx||sigOf(env),d=snap(env);
  return [['Documento',d.nome],['Código · Revisão',d.codigo+' · '+(env.REVISAO||'—')],['Assinado por',s.NOME||env.PESSOA],['Conta',s._byEmail||s._byLogin||s.EMAIL||''],['Data e hora',dthz(s.Created)],['Método',s.METODO||'—'],
   ['Declaração aceita',d.decl],['Envio',(env.CODIGO_ENVIO||'nº '+env.Id)+' · enviado em '+dth(env.Created)+(env._by?' por '+env._by:'')],['Código de verificação',s.CODIGO_VERIFICACAO],['Integridade (SHA-256)',s.HASH]];}
 const NOTA_COMP='Assinatura eletrônica realizada com autenticação pela conta corporativa Microsoft 365 do assinante. A autoria, a data e a hora são registradas pelo SharePoint da Polystell. O código de integridade identifica exatamente o arquivo que foi lido e assinado.';
@@ -385,6 +404,48 @@ async function cancelar(env){
     if(sg.some(x=>sigValida(x,env))){toast('Este envio já foi assinado e não pode mais ser cancelado.','warn');return 'assinado';}
     await mergeItem(CFG.lists.env,env,{STATUS:'Cancelado'});return true;}catch(e){logApp(e,'cancelar');toast(e.message,'err');return false;}}}]});
  if(r){if(r===true)toast('Envio cancelado.');await refresh();}
+}
+
+/* ---------------- validar documento ----------------
+   Confere se um código de verificação corresponde a uma assinatura registrada. A consulta vai direto ao SharePoint
+   e respeita as permissões: cada pessoa valida as próprias assinaturas; a gestão valida as de todos. */
+const normCod=t=>{let c=String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.startsWith('PS'))c=c.slice(2);return c.length===12?'PS-'+c.slice(0,4)+'-'+c.slice(4,8)+'-'+c.slice(8):'';};
+function motivoInvalida(s,env){if(String(s.ENVELOPE)!==String(env.Id))return 'o registro aponta para outro envio';
+ if(low(s.HASH)!==low(env.HASH))return 'o arquivo assinado é diferente do arquivo do envio';
+ return 'o registro não foi gravado pela conta da pessoa a quem o documento foi enviado';}
+function vValid(el){
+ const V=S.val,r=V.res;
+ let out='';
+ if(r&&r.tipo==='nada')out='<div class="banner warn"><span>Nenhuma assinatura com o código <b>'+esc(r.cod)+'</b> está disponível para a sua conta. Confira o código. Se ele estiver certo, peça a validação à área responsável pelo documento ou à TI.</span></div>';
+ else if(r&&r.tipo==='semenvio')out='<div class="banner warn"><span>Existe um registro com este código, mas o envio correspondente não está disponível para a sua conta. Peça a validação à TI.</span></div>';
+ else if(r&&r.tipo==='erro')out='<div class="banner err"><span>'+esc(r.msg)+'</span></div>';
+ else if(r){const rows=compRows(r.env,r.s),local=DB.envs.find(e=>e.Id===r.env.Id);
+  out='<div class="sg-vres"><span class="chip '+(r.ok?'ok':'err')+' dot">'+(r.ok?'Assinatura válida':'Assinatura não reconhecida')+'</span>'+
+   (r.ok?(r.env.STATUS==='Cancelado'?'<div class="detail">O envio foi cancelado depois, mas a assinatura já estava registrada e continua valendo.</div>':'')
+        :'<div class="detail" style="color:var(--err)">Motivo: '+esc(motivoInvalida(r.s,r.env))+'.</div>')+'</div>'+
+   '<dl class="sg-kv">'+rows.map((x,i)=>'<dt>'+esc(x[0])+'</dt><dd'+(i>=rows.length-2?' class="sg-mono"':'')+'>'+esc(x[1])+'</dd>').join('')+'</dl>'+
+   (r.ok?'<div class="sg-campos"><h3>Conferir um arquivo</h3><div class="detail" style="margin-bottom:10px">Escolha o PDF que você recebeu para comparar com o original guardado no PolySign.</div>'+
+     '<input type="file" id="sg-vf" accept="application/pdf,.pdf"><div class="sg-st" id="sg-vfr" role="status"></div>'+
+     (local&&sigOf(local)?'<button class="btn" id="sg-vdl" style="margin-top:12px">Baixar a cópia assinada do PolySign</button>':'')+'</div>':'');}
+ el.innerHTML=head('Validar documento','Confira se uma assinatura é verdadeira pelo código de verificação impresso na margem de cada página e no comprovante.')+
+  '<div class="panel" style="max-width:760px"><div class="field"><label for="sg-vc">Código de verificação</label><input type="text" id="sg-vc" class="sg-mono" placeholder="PS-XXXX-XXXX-XXXX" maxlength="24" autocomplete="off" value="'+esc(V.cod)+'"></div>'+
+  '<button class="btn primary" id="sg-vgo">'+icon('shield')+'Validar</button><div id="sg-vout" style="margin-top:18px">'+out+'</div></div>'+foot();
+ const inp=$('#sg-vc'),go=$('#sg-vgo');
+ inp.oninput=()=>{V.cod=inp.value;};inp.onkeydown=e=>{if(e.key==='Enter')go.click();};
+ go.onclick=async()=>{const cod=normCod(inp.value);if(!cod){toast('Digite o código completo, no formato PS-XXXX-XXXX-XXXX.','err');inp.focus();return;}
+  go.disabled=true;V.cod=cod;
+  try{const ss=await items(CFG.lists.sig,'$filter='+enc('CODIGO_VERIFICACAO eq '+q(cod)));
+   if(!ss.length)V.res={tipo:'nada',cod};
+   else{const sg=ss[0],n=Number(sg.ENVELOPE),ev=Number.isFinite(n)?await items(CFG.lists.env,'$filter='+enc('Id eq '+n)):[];
+    V.res=ev.length?{tipo:'achou',s:sg,env:ev[0],ok:sigValida(sg,ev[0])}:{tipo:'semenvio'};}
+  }catch(e){logApp(e,'validar');V.res={tipo:'erro',msg:e.message};}
+  if(S.view==='valid')vValid(el);};
+ const vf=$('#sg-vf');if(vf)vf.onchange=async()=>{const fl=vf.files[0],o=$('#sg-vfr');if(!fl)return;o.textContent='Conferindo…';
+  try{const h=await sha256(await fl.arrayBuffer());
+   o.innerHTML=h===low(r.s.HASH)?'<span class="chip ok dot">Confere</span> Este arquivo é exatamente o original que foi assinado.'
+    :'<span class="chip warn dot">Não é o original</span> O arquivo é diferente do original guardado. Se for a cópia assinada, compare o código e o SHA-256 impressos na margem com os dados acima, ou baixe a cópia de novo pelo PolySign.';
+  }catch(e){o.innerHTML='<span class="chip err dot">Falhou</span> '+esc(e.message);}};
+ const vd=$('#sg-vdl');if(vd)vd.onclick=async()=>{vd.disabled=true;try{const loc=DB.envs.find(e=>e.Id===r.env.Id),p=await pdfAssinado(loc);baixar(p.bytes,p.nome);}catch(e){logApp(e,'validar');toast(e.message,'err');}finally{vd.disabled=false;}};
 }
 
 /* ---------------- administração: enviar ---------------- */
@@ -600,6 +661,7 @@ async function docForm(doc){
  if(!novo&&!areaAtiva(doc.AREA)){toast('A área deste documento está desativada.','err');return;}
  const eMod=!novo&&isModelo(doc);
  const pr=dialog({title:novo?'Novo documento':'Nova revisão',html:
+  '<div class="note" style="margin-bottom:14px">Confirme com o jurídico se este documento pode ter assinatura eletrônica antes de enviar.</div>'+
   '<div class="field"><label for="f-a">Área responsável</label><select id="f-a"'+(novo?'':' disabled')+'>'+(novo?ars.map(a=>'<option value="'+esc(a.CHAVE)+'">'+esc(a.CHAVE+' · '+a.VALOR)+'</option>').join(''):'<option>'+esc(doc.AREA||'Sem área')+'</option>')+'</select></div>'+
   '<div class="field"><label for="f-n">Nome</label><input type="text" id="f-n" maxlength="150" value="'+v('NOME')+'"></div>'+
   '<div class="grid2"><div class="field"><label for="f-k">Chave</label><input type="text" id="f-k" maxlength="30" value="'+v('CHAVE')+'"'+(novo?'':' disabled')+' placeholder="PSI"><span class="hint">Identificador fixo, sem espaços.</span></div>'+
@@ -783,7 +845,7 @@ async function start(){
   PS.auth.ready();
   UI.setSync('ok','Atualizado às '+PS.fmt.hm(new Date()));
   window.addEventListener('ps:session',()=>refresh());
-  draw();
+  draw();avisoJuridico();
  }catch(e){
   console.error(e);
   PS.screens.error('Não foi possível carregar','Confira se as listas do PolySign foram criadas e se você tem acesso a elas.',{retry:true,details:[String((e&&e.message)||e).slice(0,300)]});
