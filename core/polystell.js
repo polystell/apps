@@ -1,6 +1,8 @@
 /* =====================================================================
-   POLYSTELL APPS — núcleo compartilhado (v5)
-   <script src="/core/polystell.js?v=5"></script>
+   POLYSTELL APPS — núcleo compartilhado (v6)
+   <script src="/core/polystell.js?v=6"></script>
+   v6: PS.screens.login aceita textos próprios do app (headline, lead, foot,
+   sec, help). Sem eles, a tela de entrada sai idêntica à da v5.
    Fornece: PS.auth (MSAL com recuperação interativa), PS.graph (retry
    correto, sem repetir gravação incerta), PS.sp (lista/itens/paginação
    completa), PS.shell (menu lateral, cabeçalho, conta, voltar ao hub),
@@ -235,12 +237,13 @@ const screens={
   document.body.innerHTML='<div class="ps-screen"><div class="box"><h1>'+esc(title)+'</h1><p>'+esc(msg)+'</p>'+(details&&details.length?'<ul>'+details.map(d=>'<li>'+esc(d)+'</li>').join('')+'</ul>':'')+
    '<div style="display:flex;gap:9px;justify-content:center;flex-wrap:wrap">'+(retry?'<button class="btn primary" id="ps-retry">'+icon('refresh')+'Tentar novamente</button>':'')+(action?'<button class="btn" id="ps-act">'+esc(action.label)+'</button>':'')+'<a class="btn" href="'+CFG.hubUrl+'">'+icon('back')+'Todos os aplicativos</a></div></div></div>';
   const r=$('#ps-retry');if(r)r.onclick=()=>location.reload();const a=$('#ps-act');if(a)a.onclick=action.onClick;},
- login({app,title='Bom ter você aqui.',text,onLogin}){
-  document.body.innerHTML='<section class="ps-login"><div class="story"><img class="wm" src="'+CFG.logoMini+'" alt="" aria-hidden="true" onerror="this.hidden=true">'+brandHtml()+'<div class="msg"><div class="eyebrow">'+esc(app)+'</div><h2>Um ambiente.<br>Mais possibilidades.</h2><p>Seus aplicativos e processos reunidos para um dia a dia mais simples e conectado.</p></div><div class="foot">Polystell Apps<br>Tecnologia a serviço das pessoas.</div></div>'+
+ /* headline, lead, foot, sec e help são opcionais: sem eles a tela sai idêntica à padrão do hub (headline, foot e sec = lista de linhas) */
+ login({app,title='Bom ter você aqui.',text,onLogin,headline,lead,foot,sec,help}){const ln=a=>[].concat(a).map(esc).join('<br>');
+  document.body.innerHTML='<section class="ps-login"><div class="story"><img class="wm" src="'+CFG.logoMini+'" alt="" aria-hidden="true" onerror="this.hidden=true">'+brandHtml()+'<div class="msg"><div class="eyebrow">'+esc(app)+'</div><h2>'+(headline?ln(headline):'Um ambiente.<br>Mais possibilidades.')+'</h2><p>'+(lead?esc(lead):'Seus aplicativos e processos reunidos para um dia a dia mais simples e conectado.')+'</p></div><div class="foot">'+(foot?ln(foot):'Polystell Apps<br>Tecnologia a serviço das pessoas.')+'</div></div>'+
    '<div class="panel2"><div class="form"><div class="eyebrow">'+esc(app)+'</div><h1>'+esc(title)+'</h1><p>'+esc(text||'Entre com a sua conta corporativa Microsoft.')+'</p>'+
    '<button class="btn primary ms" id="ps-login"><svg viewBox="0 0 21 21" width="18" height="18" aria-hidden="true"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>Entrar com Microsoft</button>'+
-   '<div class="sec">'+icon('shield')+'<span>Use a mesma identidade do Microsoft 365.<br>O portal não solicita nem armazena sua senha.</span></div>'+
-   '<div class="help">Precisa de ajuda? <a href="'+CFG.supportUrl+'" target="_blank" rel="noopener">Fale com a TI</a></div></div></div></section>';
+   '<div class="sec">'+icon('shield')+'<span>'+(sec?ln(sec):'Use a mesma identidade do Microsoft 365.<br>O portal não solicita nem armazena sua senha.')+'</span></div>'+
+   '<div class="help">'+(help?esc(help):'Precisa de ajuda? <a href="'+CFG.supportUrl+'" target="_blank" rel="noopener">Fale com a TI</a>')+'</div></div></div></section>';
   $('#ps-login').onclick=onLogin;}
 };
 /* ---------------- shell (menu + cabeçalho) ---------------- */
