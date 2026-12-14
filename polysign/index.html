@@ -63,7 +63,7 @@
 <script src="/core/polystell.js?v=6"></script>
 <script>
 'use strict';
-const APP_VERSION='0.7.0';const APP_BUILD='2026-12-10';
+const APP_VERSION='0.7.2';const APP_BUILD='2026-12-14';
 const {$,$$,esc,icon,toast,dialog}=PS;
 const CFG={
  spHost:'https://'+PS.cfg.siteHost,
@@ -84,7 +84,7 @@ const CFG={
  indiv:'Individuais',liberaMin:10,
  /* cenário externo: pessoas de fora do domínio (prestadores, terceiros, colaboradores sem e-mail corporativo).
     Ficam num site separado, com listas e biblioteca próprias: o convidado nunca recebe acesso ao site Apps. */
- ext:{path:'/sites/PolySignExterno',lists:{env:'10_Sign_Envios_Ext',sig:'10_Sign_Assinaturas_Ext',cont:'10_Sign_Contatos_Ext'},lib:'10_Sign_Arquivos_Ext',
+ ext:{path:'/sites/PolySignExterno',lists:{env:'10_Sign_Envios_Ext',sig:'10_Sign_Assinaturas_Ext',cont:'10_Sign_Contatos_Ext'},lib:'10  App PolySign  Externo/10_Sign_Arquivos_Ext', /* mesmo padrão do site Apps: biblioteca do app + pasta de arquivos */
   dominios:['polystell.com.br','polystellcombr.onmicrosoft.com']}
 };
 CFG.xbase=CFG.spHost+CFG.ext.path;const X=CFG.ext.lists;
@@ -116,6 +116,8 @@ function param(chave){const p=PARAMS.find(x=>x.chave===chave);if(!p||!DB.areasOk
 function paramNum(chave){const p=PARAMS.find(x=>x.chave===chave);if(!p)return 0;const r=DB.areasOk&&DB.cfg.find(x=>x.CHAVE===chave),v=r?Number(String(r.VALOR).trim()):NaN;return Number.isInteger(v)&&v>=p.min&&v<=p.max?v:p.padrao;}
 /* envio externo: só com o parâmetro ligado e o site externo respondendo (fail closed) */
 const extOn=()=>!DB.ext&&param('ENVIO_EXTERNO')&&DB.extOk;
+/* o parâmetro já foi ligado alguma vez (a linha existe): desligar pausa novos envios, mas o histórico, os comprovantes e os acessos continuam à vista */
+const extHist=()=>!DB.ext&&DB.areasOk&&DB.cfg.some(x=>x.CHAVE==='ENVIO_EXTERNO');
 const S={orig:'todos',dest:'int',xf:{nome:'',email:'',empresa:'',whats:''},view:'pend',envId:null,filtro:'todos',doc:'',busca:'',sel:[],envDoc:'',seg:'acessos',vals:{},prev:null,gerando:false,val:{cod:'',res:null}};
 let UI=null,acct=null,busy=false;
 
@@ -178,15 +180,19 @@ const isMine=e=>!!e._ext!==DB.ext?false:temDest(e)?(DB.me.id!=null&&Number(e.DES
 const autorDe=(s,email)=>{const e=low(email);return !!e&&(s._byEmail===e||s._byLogin===e);};
 /* assinatura só vale se foi criada pela própria conta do destinatário (autor = SharePoint) e sobre o mesmo arquivo (hash) */
 const autorOk=(s,env)=>temDest(env)?(s._byId!=null&&s._byId===Number(env.DEST_ID)):autorDe(s,env.EMAIL);
-const sigValida=(s,env)=>!!s._ext===!!env._ext&&String(s.ENVELOPE)===String(env.Id)&&autorOk(s,env)&&low(s.HASH)===low(env.HASH);
+const sigValida=(s,env)=>!!s._ext===!!env._ext&&String(s.ENVELOPE)===String(env.Id)&&autorOk(s,env)&&low(s.HASH)===low(env.HASH)&&!foraDoPrazo(s,env);
 function sigOf(env){return DB.sigs.find(s=>sigValida(s,env))||null;}
 /* assinatura que aponta para o envio mas não foi aceita: devolve o motivo, para a gestão enxergar em vez de sumir */
 function sigRecusada(env){const s=DB.sigs.find(x=>!!x._ext===!!env._ext&&String(x.ENVELOPE)===String(env.Id)&&!sigValida(x,env));if(!s)return '';
  if(low(s.HASH)!==low(env.HASH))return 'o arquivo assinado é diferente do arquivo deste envio';
+ if(autorOk(s,env)&&foraDoPrazo(s,env))return 'foi registrada depois do prazo deste envio';
  const quem=(s._by||s._byEmail||s._byLogin||'conta desconhecida')+(s._byId!=null?' (conta nº '+s._byId+')':' (sem identificador de conta)');
  return 'foi gravada por '+quem+', e o envio é para '+(temDest(env)?'a conta nº '+Number(env.DEST_ID):(env.EMAIL||'outra pessoa'));}
 /* desfecho único: uma assinatura válida sempre prevalece sobre o cancelamento */
 const encerrado=env=>env.STATUS==='Cancelado'||(!!env._ext&&env.STATUS==='Expirado');
+/* prazo do envio externo: a tela usa o relógio do aparelho só para avisar; o que decide é a hora em que o SharePoint gravou a assinatura */
+const vencido=env=>!!env._ext&&!!env.PRAZO&&Date.now()>new Date(env.PRAZO).getTime();
+const foraDoPrazo=(s,env)=>!!env._ext&&!!env.PRAZO&&new Date(s.Created).getTime()>new Date(env.PRAZO).getTime();
 const statusOf=env=>sigOf(env)?'assinado':encerrado(env)?'cancelado':'pendente';
 /* cópia histórica: nome, código, tipo e declaração valem como estavam quando o envio foi criado
    (e, depois de assinado, a declaração é a que ficou gravada na assinatura) */
@@ -232,7 +238,7 @@ async function loadAll(){
  DB.docs=docs;DB.envs=[...byId.values()];DB.sigs=sigs;
  /* envios externos: só com o parâmetro ligado e só para a gestão. Se o site externo não responde, o interno segue normal. */
  DB.extOk=true;DB.conts=[];
- if(param('ENVIO_EXTERNO')&&(admin||minhas.size)){
+ if(extHist()&&(admin||minhas.size)){
   try{const [xs,cs,...xp]=await Promise.all([items(X.sig,'',true),items(X.cont,'',true),...(admin?[items(X.env,'',true)]:[...minhas].map(a=>items(X.env,'$filter='+enc('AREA eq '+q(a)),true)))]);
    const bx=new Map();xp.flat().forEach(e=>bx.set(e.Id,e));DB.envs.push(...bx.values());DB.sigs.push(...xs.filter(x=>x.ENVELOPE!=null&&x.ENVELOPE!==''));DB.conts=cs;}
   catch(e){DB.extOk=false;console.warn('Site externo indisponível:',e.message);}}
@@ -272,7 +278,7 @@ function vPend(el){
  const list=mine().filter(e=>statusOf(e)==='pendente').sort((a,b)=>String(a.Created).localeCompare(String(b.Created)));
  el.innerHTML=head('Para assinar',list.length?(DB.ext?'Leia cada documento até o fim e assine. A assinatura fica ligada ao e-mail com que você entrou.':'Leia cada documento até o fim e assine com a sua conta Microsoft.'):'')+
   (list.length?'<div class="sg-cards">'+list.map(e=>{const d=snap(e);
-   return '<article class="sg-card"><div class="tags"><span class="chip blue">'+esc(d.TIPO||'Documento')+'</span>'+(e.AREA?'<span class="chip">'+esc(e.AREA)+'</span>':'')+'<span class="chip warn dot">Aguardando sua assinatura</span></div>'+
+   return '<article class="sg-card"><div class="tags"><span class="chip blue">'+esc(d.TIPO||'Documento')+'</span>'+(e.AREA?'<span class="chip">'+esc(e.AREA)+'</span>':'')+(vencido(e)?'<span class="chip err dot">Prazo vencido</span>':'<span class="chip warn dot">Aguardando sua assinatura</span>')+'</div>'+
     '<h3>'+esc(docName(e))+'</h3><div class="meta">'+esc((d.CODIGO||e.DOC)+' · Revisão '+(e.REVISAO||'—'))+'<br>Enviado em '+esc(dth(e.Created))+(e._by?' por '+esc(e._by):'')+(e._ext&&e.PRAZO?'<br>Assine até '+esc(dia(e.PRAZO)):'')+'</div>'+
     '<button class="btn primary" data-open="'+e._k+'">'+icon('edit')+'Ler e assinar</button></article>';}).join('')+'</div>'
   :'<div class="panel"><div class="empty">'+icon('approve')+'<br><b style="font-size:15px;color:var(--ink)">Tudo em dia</b><br>Você não tem documentos aguardando assinatura.</div></div>')+foot();
@@ -295,7 +301,7 @@ function loadPdfJs(){if(!pdfReady)pdfReady=import(CFG.pdfjs).then(m=>{if(!m||!m.
 async function vRead(el){
  const env=envBy(S.envId);
  if(!env||(!isMine(env)&&!canManage(env.AREA))){S.view='pend';draw();return;}
- const d=snap(env),st=statusOf(env),own=isMine(env),canSign=own&&st==='pendente';
+ const d=snap(env),st=statusOf(env),own=isMine(env),venc=st==='pendente'&&vencido(env),canSign=own&&st==='pendente'&&!venc;
  const decl=d.decl;
  el.innerHTML=head(docName(env),(d.codigo||env.DOC)+' · Revisão '+(env.REVISAO||'—'),'<button class="btn" id="sg-back">'+icon('back')+'Voltar</button>')+
   '<div class="sg-zoom"><button type="button" class="btn sm" id="sg-zm" aria-pressed="false">'+icon('plus')+'Ampliar o texto</button></div>'+
@@ -306,7 +312,7 @@ async function vRead(el){
    (canSign?'<div class="sg-decl">'+esc(decl)+'</div><label class="sg-chk"><input type="checkbox" id="sg-ok" disabled><span>Li e concordo com o documento</span></label>'+
     '<button class="btn primary block" id="sg-sign" disabled>'+icon('edit')+'Assinar documento</button><div class="detail" id="sg-hint" style="margin-top:10px">Role o documento até o fim para liberar a assinatura.</div>'
    :st==='assinado'?'<div class="banner ok" style="margin-top:12px">'+icon('check')+'<span>Assinado em '+esc(dth(sigOf(env).Created))+'</span></div><button class="btn block" id="sg-comp">Ver comprovante</button>'
-   :'<div class="banner info" style="margin-top:12px"><span>'+(st==='cancelado'?'Este envio foi cancelado.':'Aguardando a assinatura de '+esc(env.PESSOA||env.EMAIL)+'.')+'</span></div>')+
+   :'<div class="banner info" style="margin-top:12px"><span>'+(st==='cancelado'?'Este envio foi cancelado.':venc&&own?'O prazo para assinar este documento terminou em '+esc(dia(env.PRAZO))+'. Peça um novo envio a quem mandou o documento.':'Aguardando a assinatura de '+esc(env.PESSOA||env.EMAIL)+'.')+'</span></div>')+
   '</div></aside></div>'+foot();
  $('#sg-back').onclick=()=>{S.view=own?(st==='assinado'?'done':'pend'):'acomp';S.envId=null;draw();};
  const cb=$('#sg-comp');if(cb)cb.onclick=()=>comprovante(env);
@@ -343,6 +349,7 @@ async function assinar(env,d,decl){
    try{
     /* defesa dupla: revalida no servidor antes de gravar */
     const [fresh]=await items(LE(env),'$filter='+encodeURIComponent('Id eq '+env.Id),env._ext);
+    if(fresh&&!encerrado(fresh)&&vencido(fresh)){toast('O prazo para assinar este documento terminou.','err');return false;}
     if(!fresh||encerrado(fresh)||!isMine(fresh)||low(fresh.HASH)!==low(env.HASH)){toast('Este envio não está mais disponível para assinatura.','err');return false;}
     const ja=await items(LS(env),'$filter='+encodeURIComponent('ENVELOPE eq '+q(String(env.Id))),env._ext);
     if(ja.some(s=>sigValida(s,fresh))){return true;}
@@ -368,7 +375,7 @@ async function guardarCopia(env){const s=sigOf(env);if(!s)return;
   toast('A cópia assinada vai chegar no seu e-mail em alguns minutos.');
  }catch(e){logApp(e,'copia.email');toast('Não foi possível preparar a cópia para o e-mail. Você pode baixá-la em Assinados.','warn');}}
 function compRows(env,sx){const s=sx||sigOf(env),d=snap(env);
- return [['Documento',d.nome],['Código · Revisão',d.codigo+' · '+(env.REVISAO||'—')],['Assinado por',s.NOME||env.PESSOA],...(env._ext&&env.EMPRESA?[['Empresa',env.EMPRESA]]:[]),[env._ext?'E-mail (conta de convidado)':'Conta',s._byEmail||s._byLogin||s.EMAIL||''],['Data e hora',dthz(s.Created)],['Método',s.METODO||'—'],
+ return [['Documento',d.nome],['Código · Revisão',d.codigo+' · '+(env.REVISAO||'—')],[env._ext?'Assinante (nome informado no envio)':'Assinado por',s.NOME||env.PESSOA],...(env._ext&&env.EMPRESA?[['Empresa',env.EMPRESA]]:[]),[env._ext?'E-mail (conta de convidado)':'Conta',s._byEmail||s._byLogin||s.EMAIL||''],['Data e hora',dthz(s.Created)],[env._ext?'Provedor de identidade':'Método',s.METODO||'—'],
   ['Declaração aceita',d.decl],['Envio',(env.CODIGO_ENVIO||'nº '+env.Id)+' · enviado em '+dth(env.Created)+(env._by?' por '+env._by:'')],['Código de verificação',s.CODIGO_VERIFICACAO],['Integridade (SHA-256)',s.HASH]];}
 const NOTA_COMP='Assinatura eletrônica realizada com autenticação pela conta corporativa Microsoft 365 do assinante. A autoria, a data e a hora são registradas pelo SharePoint da Polystell. O código de integridade identifica exatamente o arquivo que foi lido e assinado.';
 const NOTA_EXT='Assinatura eletrônica de pessoa de fora da Polystell, identificada pelo e-mail e autenticada pelo Microsoft Entra ID da Polystell, com código de uso único enviado a esse e-mail ou com a conta Microsoft da própria pessoa. A autoria, a data e a hora são registradas pelo SharePoint da Polystell. O código de integridade identifica exatamente o arquivo que foi lido e assinado.';
@@ -428,7 +435,7 @@ function comprovante(env){
 /* ---------------- administração: acompanhamento ---------------- */
 function vAcomp(el){
  const base=managed(),docsM=DB.docs.filter(d=>canManage(d.AREA));if(S.doc&&!docsM.some(d=>d.CHAVE===S.doc))S.doc='';
- const xo=extOn();if(!xo)S.orig='todos';const porOrig=e=>S.orig==='todos'||(S.orig==='ext')===!!e._ext;
+ const xo=extHist()&&DB.extOk;if(!xo)S.orig='todos';const porOrig=e=>S.orig==='todos'||(S.orig==='ext')===!!e._ext;
  const all=base.filter(e=>statusOf(e)!=='cancelado'&&(!S.doc||e.DOC===S.doc)&&porOrig(e));
  const ass=all.filter(e=>statusOf(e)==='assinado').length,pen=all.length-ass;
  const b=PS.norm(S.busca);
@@ -436,13 +443,13 @@ function vAcomp(el){
   .sort((a,c)=>statusOf(a).localeCompare(statusOf(c))*-1||PS.norm(a.PESSOA).localeCompare(PS.norm(c.PESSOA)));
  el.innerHTML=head('Acompanhamento','Quem recebeu, quem assinou e quem está pendente.','<button class="btn" id="sg-upd">'+icon('refresh')+'Atualizar</button>')+
   '<div class="kpis"><div class="kpi"><b>'+all.length+'</b><span>Enviados</span></div><div class="kpi"><b>'+ass+'</b><span>Assinados</span></div><div class="kpi'+(pen?' alert':'')+'"><b>'+pen+'</b><span>Pendentes</span></div><div class="kpi"><b>'+(all.length?Math.round(ass/all.length*100):0)+'%</b><span>Adesão</span></div></div>'+
-  (param('ENVIO_EXTERNO')&&!DB.extOk?'<div class="banner warn"><span>Os envios para pessoas de fora não foram carregados: o site externo não respondeu. Os envios internos abaixo estão completos.</span></div>':'')+
+  (extHist()&&!DB.extOk?'<div class="banner warn"><span>Os envios para pessoas de fora não foram carregados: o site externo não respondeu. Os envios internos abaixo estão completos.</span></div>':'')+
   '<div class="panel"><div class="toolbar sg-toolbar"><input type="search" id="sg-q" placeholder="Buscar pessoa ou código" value="'+esc(S.busca)+'" aria-label="Buscar pessoa ou código de verificação">'+
    '<select id="sg-d" aria-label="Documento"><option value="">Todos os documentos</option>'+docsM.map(d=>'<option value="'+esc(d.CHAVE)+'"'+(S.doc===d.CHAVE?' selected':'')+'>'+esc(d.NOME)+'</option>').join('')+'</select>'+
    (xo?'<select id="sg-o" aria-label="Internos ou pessoas de fora" style="min-width:190px">'+[['todos','Internos e externos'],['int','Só internos'],['ext','Só pessoas de fora']].map(o=>'<option value="'+o[0]+'"'+(S.orig===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>':'')+
    '<div class="seg">'+[['todos','Todos'],['pendente','Pendentes'],['assinado','Assinados'],['cancelado','Cancelados']].map(x=>'<button data-f="'+x[0]+'" aria-pressed="'+(S.filtro===x[0])+'">'+x[1]+'</button>').join('')+'</div></div>'+
   (list.length?'<div class="rows">'+list.map(e=>{const st=statusOf(e),s=sigOf(e);
-   return '<div class="row"><div class="main"><div class="t">'+esc(e.PESSOA||e.EMAIL)+(e._ext?' <span class="chip blue sg-x">Externo</span>':'')+'</div><div class="meta">'+esc(e.EMAIL||'')+(e._ext&&e.EMPRESA?' · '+esc(e.EMPRESA):'')+' · '+esc(docName(e))+' · Rev. '+esc(e.REVISAO||'—')+(e.AREA?' · '+esc(e.AREA):'')+'</div><div class="meta">Enviado em '+esc(dth(e.Created))+(e._by&&e._ext?' por '+esc(e._by):'')+(s?' · Assinado em '+esc(dth(s.Created)):e._ext&&e.PRAZO&&st==='pendente'?' · Prazo para assinar: '+esc(dia(e.PRAZO)):'')+'</div>'+(st!=='assinado'&&sigRecusada(e)?'<div class="meta" style="color:var(--err)">Há uma assinatura não reconhecida: '+esc(sigRecusada(e))+'.</div>':'')+
+   return '<div class="row"><div class="main"><div class="t">'+esc(e.PESSOA||e.EMAIL)+(e._ext?' <span class="chip blue sg-x">Externo</span>':'')+'</div><div class="meta">'+esc(e.EMAIL||'')+(e._ext&&e.EMPRESA?' · '+esc(e.EMPRESA):'')+' · '+esc(docName(e))+' · Rev. '+esc(e.REVISAO||'—')+(e.AREA?' · '+esc(e.AREA):'')+'</div><div class="meta">Enviado em '+esc(dth(e.Created))+(e._by&&e._ext?' por '+esc(e._by):'')+(s?' · Assinado em '+esc(dth(s.Created)):e._ext&&e.PRAZO&&st==='pendente'?' · Prazo para assinar: '+esc(dia(e.PRAZO))+(vencido(e)?' (vencido, aguardando o fluxo encerrar)':''):'')+'</div>'+(st!=='assinado'&&sigRecusada(e)?'<div class="meta" style="color:var(--err)">Há uma assinatura não reconhecida: '+esc(sigRecusada(e))+'.</div>':'')+
     (st==='pendente'&&liberacao(e)==='espera'?'<div class="meta">'+(e._ext?'Aguardando o fluxo criar o acesso e avisar a pessoa.':'Aguardando o fluxo liberar o arquivo para a pessoa.')+'</div>':st==='pendente'&&liberacao(e)==='atraso'?'<div class="meta" style="color:var(--err)">'+(e._ext?'O acesso da pessoa ainda não foi criado. Confira o fluxo “Envio externo” no Power Automate.':'O arquivo ainda não foi liberado para a pessoa. Confira o fluxo “Novo envio” no Power Automate.')+'</div>':'')+'</div>'+
    '<div class="act">'+(st==='assinado'?'<span class="chip ok dot">Assinado</span><button class="btn sm" data-comp="'+e._k+'">Comprovante</button>':st==='pendente'?'<span class="chip warn dot">Pendente</span><button class="btn sm danger" data-canc="'+e._k+'">Cancelar envio</button>':'<span class="chip">'+(e.STATUS==='Expirado'?'Prazo vencido':'Cancelado')+'</span>')+'</div></div>';}).join('')+'</div>'
   :'<div class="empty">Nenhum envio para este filtro.</div>')+'</div>'+foot();
@@ -471,6 +478,7 @@ async function cancelar(env){
 const normCod=t=>{let c=String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.startsWith('PS'))c=c.slice(2);return c.length===12?'PS-'+c.slice(0,4)+'-'+c.slice(4,8)+'-'+c.slice(8):'';};
 function motivoInvalida(s,env){if(String(s.ENVELOPE)!==String(env.Id))return 'o registro aponta para outro envio';
  if(low(s.HASH)!==low(env.HASH))return 'o arquivo assinado é diferente do arquivo do envio';
+ if(autorOk(s,env)&&foraDoPrazo(s,env))return 'a assinatura foi registrada depois do prazo do envio';
  return 'o registro não foi gravado pela conta da pessoa a quem o documento foi enviado';}
 function vValid(el){
  const V=S.val,r=V.res;
@@ -480,7 +488,7 @@ function vValid(el){
  else if(r&&r.tipo==='erro')out='<div class="banner err"><span>'+esc(r.msg)+'</span></div>';
  else if(r){const rows=compRows(r.env,r.s),local=envBy(r.env._k);
   out='<div class="sg-vres"><span class="chip '+(r.ok?'ok':'err')+' dot">'+(r.ok?'Assinatura válida':'Assinatura não reconhecida')+'</span>'+
-   (r.ok?(encerrado(r.env)?'<div class="detail">O envio foi cancelado depois, mas a assinatura já estava registrada e continua valendo.</div>':'')
+   (r.ok?(encerrado(r.env)?'<div class="detail">O envio consta como cancelado, mas há uma assinatura válida registrada para ele. A assinatura prevalece e continua valendo.</div>':'')
         :'<div class="detail" style="color:var(--err)">Motivo: '+esc(motivoInvalida(r.s,r.env))+'.</div>')+'</div>'+
    '<dl class="sg-kv">'+rows.map((x,i)=>'<dt>'+esc(x[0])+'</dt><dd'+(i>=rows.length-2?' class="sg-mono"':'')+'>'+esc(x[1])+'</dd>').join('')+'</dl>'+
    (r.ok?'<div class="sg-campos"><h3>Conferir um arquivo</h3><div class="detail" style="margin-bottom:10px">Escolha o PDF que você recebeu para comparar com o original guardado no PolySign.</div>'+
@@ -495,7 +503,7 @@ function vValid(el){
   go.disabled=true;V.cod=cod;
   try{let ss=await items(CFG.lists.sig,'$filter='+enc('CODIGO_VERIFICACAO eq '+q(cod))),xe=false;
    /* a gestão também valida as assinaturas de pessoas de fora, guardadas no site externo */
-   if(!ss.length&&extOn()&&isGestor()){ss=await items(X.sig,'$filter='+enc('CODIGO_VERIFICACAO eq '+q(cod)),true);xe=ss.length>0;}
+   if(!ss.length&&extHist()&&DB.extOk&&isGestor()){ss=await items(X.sig,'$filter='+enc('CODIGO_VERIFICACAO eq '+q(cod)),true);xe=ss.length>0;}
    if(!ss.length)V.res={tipo:'nada',cod};
    else{const sg=ss[0],n=Number(sg.ENVELOPE),ev=Number.isFinite(n)?await items(xe?X.env:CFG.lists.env,'$filter='+enc('Id eq '+n),xe):[];
     V.res=ev.length?{tipo:'achou',s:sg,env:ev[0],ok:sigValida(sg,ev[0])}:{tipo:'semenvio'};}
@@ -525,7 +533,7 @@ function vEnviar(el){
   (ativos.length?'<div class="panel" style="max-width:760px"><div class="field"><label for="sg-ed">Documento</label><select id="sg-ed">'+ativos.map(d=>'<option value="'+esc(d.CHAVE)+'"'+(S.envDoc===d.CHAVE?' selected':'')+'>'+esc((d.AREA?d.AREA+' · ':'')+d.NOME+' · Rev. '+d.REVISAO+(isModelo(d)?' · modelo':''))+'</option>').join('')+'</select></div>'+
    (xp?'<div class="field"><label id="sg-dl">Quem vai assinar</label><div class="seg solid" role="group" aria-labelledby="sg-dl"><button type="button" data-dest="int" aria-pressed="'+!ex+'">Colaborador com conta Polystell</button><button type="button" data-dest="ext" aria-pressed="'+ex+'">Pessoa de fora da Polystell</button></div></div>'
     :extOn()&&doc?'<div class="detail" style="margin:-6px 0 14px">Este documento não está liberado para pessoas de fora. A liberação é feita em Documentos.</div>':'')+
-   (ex?'<div class="sg-xbox"><div class="banner info"><span>A pessoa recebe um e-mail com o link, confirma na Microsoft que o endereço é dela (em geral, com um código enviado para ele) e vê somente os documentos dela. Confira o e-mail com atenção: é ele que identifica quem assina.</span></div>'+
+   (ex?'<div class="sg-xbox"><div class="banner info"><span>A pessoa recebe um e-mail com o link, confirma na Microsoft que o endereço é dela (em geral, com um código enviado para ele) e vê somente os documentos dela. Confira o e-mail com atenção: é ele que identifica quem assina. Use o endereço individual da pessoa, nunca um e-mail compartilhado.</span></div>'+
      (conts.length?'<div class="field"><label for="sg-xc">Contatos já usados</label><select id="sg-xc"><option value="">Escolher um contato…</option>'+conts.map((c,i)=>'<option value="'+i+'">'+esc(c.NOME+(c.EMPRESA?' · '+c.EMPRESA:'')+' · '+c.EMAIL)+'</option>').join('')+'</select></div>':'')+
      '<div class="grid2"><div class="field"><label for="sg-xn">Nome completo</label><input type="text" id="sg-xn" data-xf="nome" maxlength="120" autocomplete="off" value="'+esc(S.xf.nome)+'"></div>'+
      '<div class="field"><label for="sg-xe">E-mail</label><input type="email" id="sg-xe" data-xf="email" maxlength="150" autocomplete="off" placeholder="nome@empresa.com.br" value="'+esc(S.xf.email)+'"></div></div>'+
@@ -576,8 +584,8 @@ function vEnviar(el){
  $('#sg-go').onclick=mod?gerarPrevia:enviar;
 }
 /* ---- envio para pessoas de fora ---- */
-/* a liberação vale para uma revisão: revisão nova nasce bloqueada até alguém liberar de novo */
-const docExt=d=>!!d&&String(d.EXTERNO_REV||'')!==''&&String(d.EXTERNO_REV)===String(d.REVISAO);
+/* a liberação vale para um arquivo (código de integridade): qualquer revisão com outro conteúdo nasce bloqueada, mesmo que reutilize o número de uma revisão antiga */
+const docExt=d=>!!d&&!!d.HASH&&low(d.EXTERNO_HASH)===low(d.HASH);
 const extPode=d=>extOn()&&docExt(d);
 function validaExt(p){if(!p||!p.ext||p.nome.length<5||!/\S\s+\S/.test(p.nome))return 'Informe o nome completo da pessoa.';
  if(p.email.length>150||!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(p.email))return 'Informe um e-mail válido.';
@@ -630,7 +638,7 @@ async function vPrevia(el){
    '<dt>Arquivo</dt><dd>'+pv.pags+(pv.pags===1?' página':' páginas')+'<div class="sg-mono" style="color:var(--muted)" title="SHA-256 do PDF">'+esc(pv.hash.slice(0,16)+'…')+'</div></dd></dl>'+
    (pend?'<div class="banner warn" style="margin:12px 0"><span>Esta pessoa já tem um envio pendente deste documento.</span></div>':'')+
    '<div class="detail" style="margin:12px 0">É este PDF, exatamente, que a pessoa vai ler e assinar.'+(pv.p.ext?' Ela recebe o link por e-mail e tem até '+esc(dia(prazoExt()))+' para assinar.':'')+'</div>'+
-   '<button class="btn primary block" id="sg-env">'+icon('share')+'Enviar para assinatura</button></div></aside></div>'+foot();
+   '<button class="btn primary block" id="sg-env" disabled>'+icon('share')+'Enviar para assinatura</button></div></aside></div>'+foot();
  $('#sg-volta').onclick=()=>{descartarPrevia();draw();};
  $('#sg-env').onclick=enviarModelo;
  const box=$('#sg-doc'),vivo=()=>S.prev===pv&&S.view==='enviar'&&document.body.contains(box);
@@ -639,6 +647,7 @@ async function vPrevia(el){
   for(let n=1;n<=pdf.numPages;n++){const pg=await pdf.getPage(n);if(!vivo())return;const vp0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:w/vp0.width*dpr});
    const c=document.createElement('canvas');c.width=Math.floor(vp.width);c.height=Math.floor(vp.height);c.style.width=Math.floor(vp.width/dpr)+'px';box.appendChild(c);
    await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;}
+  const be=$('#sg-env');if(be&&vivo())be.disabled=false;
  }catch(e){if(vivo())box.innerHTML='<div class="wait">Não foi possível abrir a prévia.<br>'+esc(e.message||'')+'</div>';logApp(e,'enviar.previa');}
 }
 async function enviarModelo(){
@@ -676,7 +685,7 @@ async function enviar(){
  /* defesa dupla: a tela já filtra, o envio revalida */
  if(ex){if(!extPode(d)){toast('Este documento não está liberado para pessoas de fora.','err');return;}const bad=S.sel.map(validaExt).find(Boolean);if(bad){toast(bad,'err');return;}}
  else if(S.sel.some(p=>p.ext)){S.sel=[];draw();toast('Monte a lista de pessoas de novo.','err');return;}
- const ja=new Set(DB.envs.filter(e=>e.DOC===d.CHAVE&&String(e.REVISAO)===String(d.REVISAO)&&e.STATUS!=='Cancelado').map(e=>low(e.EMAIL)));
+ const ja=new Set(DB.envs.filter(e=>e.DOC===d.CHAVE&&String(e.REVISAO)===String(d.REVISAO)&&!encerrado(e)).map(e=>low(e.EMAIL)));
  const novos=S.sel.filter(p=>!ja.has(p.email)),pul=S.sel.length-novos.length;
  if(!novos.length){toast('Todas as pessoas escolhidas já receberam esta revisão.','warn');return;}
  const r=await dialog({title:ex?'Confirmar envio para fora da Polystell':'Confirmar envio',html:'<p><b>'+esc(d.NOME)+'</b> · Revisão '+esc(d.REVISAO)+'</p><p>'+novos.length+(novos.length>1?' pessoas vão':' pessoa vai')+' receber o documento para assinar.'+(pul?' '+pul+' já '+(pul>1?'tinham':'tinha')+' recebido e '+(pul>1?'ficam':'fica')+' de fora.':'')+'</p>'+
@@ -764,17 +773,17 @@ function vDocs(el){
  const pode=DB.areasOk&&areasAtivas().length>0;
  el.innerHTML=head('Documentos','Políticas e termos disponíveis para assinatura.','<button class="btn primary" id="sg-new"'+(pode?'':' disabled')+'>'+icon('plus')+'Novo documento</button>')+
   (DB.areasOk?'':'<div class="banner err"><span>Não foi possível carregar as áreas. O cadastro de documentos fica bloqueado até a lista de parâmetros responder.</span></div>')+'<div class="panel">'+
-  (list.length?'<div class="rows">'+list.map(d=>'<div class="row"><div class="main"><div class="t">'+esc(d.NOME)+'</div><div class="meta">'+esc((d.AREA||'Sem área')+' · '+(d.CODIGO||d.CHAVE)+' · Revisão '+(d.REVISAO||'—')+' · '+(d.TIPO||''))+'</div>'+(param('ENVIO_EXTERNO')&&d.EXTERNO_REG?'<div class="meta">Envio externo: '+esc(d.EXTERNO_REG)+(d.EXTERNO_REV&&!docExt(d)?'. Não vale para a revisão atual':'')+'</div>':'')+(isModelo(d)?'<div class="meta">Campos: '+esc(camposDe(d).map(c=>campoRot(c.r)).join(' · ')||'nenhum')+'</div>':'')+'<div class="meta sg-mono" title="SHA-256 do arquivo">'+esc(d.HASH?String(d.HASH).slice(0,16)+'…':'sem arquivo')+'</div></div>'+
+  (list.length?'<div class="rows">'+list.map(d=>'<div class="row"><div class="main"><div class="t">'+esc(d.NOME)+'</div><div class="meta">'+esc((d.AREA||'Sem área')+' · '+(d.CODIGO||d.CHAVE)+' · Revisão '+(d.REVISAO||'—')+' · '+(d.TIPO||''))+'</div>'+(param('ENVIO_EXTERNO')&&d.EXTERNO_REG?'<div class="meta">Envio externo: '+esc(d.EXTERNO_REG)+(d.EXTERNO_HASH&&!docExt(d)?'. Não vale para o arquivo atual':'')+'</div>':'')+(isModelo(d)?'<div class="meta">Campos: '+esc(camposDe(d).map(c=>campoRot(c.r)).join(' · ')||'nenhum')+'</div>':'')+'<div class="meta sg-mono" title="SHA-256 do arquivo">'+esc(d.HASH?String(d.HASH).slice(0,16)+'…':'sem arquivo')+'</div></div>'+
    '<div class="act">'+(isModelo(d)?'<span class="chip blue">Modelo</span>':'')+(param('ENVIO_EXTERNO')&&docExt(d)?'<span class="chip blue">Envio externo</span>':'')+(isTrue(d.ATIVO)?'<span class="chip ok dot">Ativo</span>':'<span class="chip">Inativo</span>')+'<button class="btn sm" data-rev="'+d.Id+'">Nova revisão</button><button class="btn sm" data-tg="'+d.Id+'">'+(isTrue(d.ATIVO)?'Desativar':'Ativar')+'</button>'+(param('ENVIO_EXTERNO')?'<button class="btn sm" data-xt="'+d.Id+'">'+(docExt(d)?'Bloquear externo':'Liberar externo')+'</button>':'')+'</div></div>').join('')+'</div>'
   :'<div class="empty">Nenhum documento cadastrado.</div>')+'</div>'+
   '<div class="note">Modelo é um Word com campos entre chaves, como {{NOME}}: os dados são preenchidos a cada envio e o PDF é gerado na hora. Uma nova revisão não altera o que já foi enviado: quem assinou a revisão anterior continua com o comprovante dela. Para colher a assinatura da nova revisão, faça um novo envio.</div>'+foot();
  $('#sg-new').onclick=()=>docForm(null);
  $$('[data-xt]',el).forEach(b=>b.onclick=async()=>{const d=DB.docs.find(x=>x.Id===+b.dataset.xt);if(!d||!canManage(d.AREA)||!param('ENVIO_EXTERNO'))return;const lib=!docExt(d);let ref='';
-  if(lib){const ok=await dialog({title:'Liberar para pessoas de fora',html:'<p><b>'+esc(d.NOME)+'</b>, revisão <b>'+esc(d.REVISAO)+'</b>, poderá ser enviado a quem não tem conta da Polystell: prestadores, terceiros e colaboradores sem e-mail corporativo.</p><p class="detail">A liberação vale só para esta revisão e fica registrada com o seu nome e a data. Confirme com o jurídico se este documento pode ser assinado dessa forma por pessoas de fora.</p>'+
+  if(lib){const ok=await dialog({title:'Liberar para pessoas de fora',html:'<p><b>'+esc(d.NOME)+'</b>, revisão <b>'+esc(d.REVISAO)+'</b>, poderá ser enviado a quem não tem conta da Polystell: prestadores, terceiros e colaboradores sem e-mail corporativo.</p><p class="detail">A liberação vale só para o arquivo desta revisão e fica registrada com o seu nome e a data. Se o conteúdo mudar, o documento volta a ficar bloqueado. Confirme com o jurídico se este documento pode ser assinado dessa forma por pessoas de fora.</p>'+
     '<div class="field" style="margin-top:12px"><label for="f-xr">Referência da aprovação<span class="sg-opt">opcional</span></label><input type="text" id="f-xr" maxlength="120" placeholder="Ex.: e-mail do jurídico de 05/12/2026"></div>',
     actions:[{label:'Voltar',value:false},{label:'Liberar',kind:'primary',onClick:dlg=>{ref=dlg.querySelector('#f-xr').value.trim();return true;}}]});if(!ok)return;}
   const reg=((lib?'liberado':'bloqueado')+' na revisão '+d.REVISAO+' por '+DB.me.name+' em '+dth(new Date())+(ref?' · '+ref:'')).slice(0,255);
-  try{await mergeItem(CFG.lists.docs,d,{EXTERNO_REV:lib?String(d.REVISAO):'',EXTERNO_REG:reg});toast(lib?'Documento liberado para envio externo.':'Envio externo bloqueado para este documento.');await refresh();}catch(e){logApp(e,'docs');toast(e.message,'err');}});
+  try{await mergeItem(CFG.lists.docs,d,{EXTERNO_HASH:lib?String(d.HASH):'',EXTERNO_REG:reg});toast(lib?'Documento liberado para envio externo.':'Envio externo bloqueado para este documento.');await refresh();}catch(e){logApp(e,'docs');toast(e.message,'err');}});
  $$('[data-rev]',el).forEach(b=>b.onclick=()=>docForm(DB.docs.find(d=>d.Id===+b.dataset.rev)));
  $$('[data-tg]',el).forEach(b=>b.onclick=async()=>{const d=DB.docs.find(x=>x.Id===+b.dataset.tg);if(!canManage(d.AREA))return;try{await mergeItem(CFG.lists.docs,d,{ATIVO:!isTrue(d.ATIVO)});await refresh();}catch(e){logApp(e,'docs');toast(e.message,'err');}});
 }
@@ -844,18 +853,18 @@ function vSeg(el){
 /* pessoas de fora: somente consulta. O acesso é criado e retirado pelos fluxos; aqui a TI acompanha. */
 function tExternos(el){
  const vazio=(t,d)=>'<div class="panel"><div class="empty">'+icon('shield')+'<br><b style="font-size:15px;color:var(--ink)">'+t+'</b><br>'+d+'</div></div>';
- if(!DB.areasOk||!param('ENVIO_EXTERNO')){el.innerHTML=vazio('Envio externo desligado','Nenhuma pessoa de fora recebe documentos pelo PolySign.<br>Para ligar, crie o site externo e os fluxos e depois ative em Parâmetros.');return;}
+ if(!extHist()){el.innerHTML=vazio('Envio externo desligado','Nenhuma pessoa de fora recebe documentos pelo PolySign.<br>Para ligar, crie o site externo e os fluxos e depois ative em Parâmetros.');return;}
  if(!DB.extOk){el.innerHTML='<div class="panel"><div class="banner err"><span>O site externo não respondeu. Confira em Diagnóstico.</span></div></div>';return;}
  const rev=paramNum('EXT_REVOGA_DIAS'),by=new Map(),lib=e=>low(e.LIBERACAO)==='liberado';
  DB.envs.filter(e=>e._ext).forEach(e=>{const k=low(e.EMAIL);if(!by.has(k))by.set(k,{email:k,nome:e.PESSOA||k,empresa:'',envs:[]});const p=by.get(k);p.envs.push(e);if(e.EMPRESA)p.empresa=e.EMPRESA;});
  const fim=e=>{const st=statusOf(e);return st==='pendente'?(e.PRAZO?new Date(e.PRAZO).getTime():0):st==='assinado'?new Date(sigOf(e).Created).getTime()+rev*864e5:0;};
- const ps=[...by.values()].map(p=>{const at=p.envs.filter(lib);return {...p,pen:p.envs.filter(e=>statusOf(e)==='pendente').length,ass:p.envs.filter(e=>statusOf(e)==='assinado').length,ativo:at.length>0,ate:Math.max(0,...at.map(fim)),ult:p.envs.map(e=>e.Created).sort().pop()};})
+ const ps=[...by.values()].map(p=>{const at=p.envs.filter(lib);return {...p,pen:p.envs.filter(e=>statusOf(e)==='pendente').length,ass:p.envs.filter(e=>statusOf(e)==='assinado').length,ativo:at.length>0,nat:at.length,atr:at.filter(e=>{const f=fim(e);return !f||f<Date.now()-864e5;}).length,ate:Math.max(0,...at.map(fim)),ult:p.envs.map(e=>e.Created).sort().pop()};})
   .sort((a,b)=>(b.ativo-a.ativo)||PS.norm(a.nome).localeCompare(PS.norm(b.nome)));
- el.innerHTML='<div class="kpis"><div class="kpi"><b>'+ps.length+'</b><span>Pessoas de fora</span></div><div class="kpi"><b>'+ps.filter(p=>p.ativo).length+'</b><span>Com acesso agora</span></div><div class="kpi'+(ps.some(p=>p.pen)?' alert':'')+'"><b>'+ps.reduce((t,p)=>t+p.pen,0)+'</b><span>Aguardando assinatura</span></div><div class="kpi"><b>'+ps.reduce((t,p)=>t+p.ass,0)+'</b><span>Assinados</span></div></div>'+
+ el.innerHTML=(param('ENVIO_EXTERNO')?'':'<div class="banner warn"><span>Novos envios para pessoas de fora estão pausados. O histórico, os comprovantes e a situação dos acessos continuam visíveis.</span></div>')+'<div class="kpis"><div class="kpi"><b>'+ps.length+'</b><span>Pessoas de fora</span></div><div class="kpi"><b>'+ps.filter(p=>p.ativo).length+'</b><span>Com acesso agora</span></div><div class="kpi'+(ps.some(p=>p.pen)?' alert':'')+'"><b>'+ps.reduce((t,p)=>t+p.pen,0)+'</b><span>Aguardando assinatura</span></div><div class="kpi"><b>'+ps.reduce((t,p)=>t+p.ass,0)+'</b><span>Assinados</span></div></div>'+
   '<div class="panel"><div class="panel-h">'+icon('shield')+'<h2>Pessoas de fora com envios</h2></div>'+
   (ps.length?'<div class="rows">'+ps.map(p=>'<div class="row"><div class="main"><div class="t">'+esc(p.nome)+'</div><div class="meta">'+esc(p.email+(p.empresa?' · '+p.empresa:''))+'</div>'+
     '<div class="meta">'+p.envs.length+(p.envs.length>1?' envios':' envio')+' · '+p.pen+(p.pen===1?' pendente':' pendentes')+' · '+p.ass+(p.ass===1?' assinado':' assinados')+' · último em '+esc(dia(p.ult))+'</div></div>'+
-    '<div class="act">'+(!p.ativo?'<span class="chip">Sem acesso</span>':!p.ate||p.ate<Date.now()-864e5?'<span class="chip warn dot" title="O acesso já deveria ter sido retirado. Confira os fluxos no Power Automate.">Retirada do acesso atrasada</span>':'<span class="chip ok dot">Com acesso até '+esc(dia(p.ate))+'</span>')+'</div></div>').join('')+'</div>'
+    '<div class="act">'+(!p.ativo?'<span class="chip">Sem acesso</span>':(p.atr?'<span class="chip warn dot" title="Acesso que já deveria ter sido retirado. Confira os fluxos no Power Automate.">'+p.atr+(p.atr>1?' retiradas atrasadas':' retirada atrasada')+'</span>':'')+(p.nat>p.atr?'<span class="chip ok dot">Com acesso até '+esc(dia(p.ate))+'</span>':''))+'</div></div>').join('')+'</div>'
    :'<div class="empty">Nenhum envio para pessoas de fora até agora.</div>')+'</div>'+
   '<div class="note">Somente consulta. O acesso de cada pessoa é criado no envio e retirado pelos fluxos, sem ação da TI: no fim do prazo para assinar ('+paramNum('EXT_PRAZO_DIAS')+' dias) ou '+(rev?rev+' dias depois da assinatura':'logo depois da assinatura')+'. A pessoa só enxerga os documentos enviados para o e-mail dela, no site externo; o site Apps e os demais aplicativos não são liberados.</div>';
 }
@@ -965,10 +974,11 @@ function tDiag(el){
     let quem=null;if(u===true){try{quem=await quemAcessa(raiz+'/'+p);}catch(_){}}
     if(!quem||!daBib){add(null,'Pasta '+p,(u===true?'tem permissões próprias, mas o app não consegue listar quem tem acesso':'existe')+'. Confira no SharePoint se só a gestão lê a pasta');continue;}
     const fora=daBib.filter(n=>!quem.includes(n));
-    add(fora.length>0,'Pasta '+p,fora.length?'acesso: '+quem.join(', ')+'. Sem acesso: '+fora.join(', '):'tem permissões próprias, mas com os mesmos grupos da biblioteca ('+quem.join(', ')+'). Remova quem não é da gestão');
+    const alh=quem.filter(x=>!/^propriet/i.test(x)&&!x.toUpperCase().includes(CFG.grupo));
+    add(!fora.length?false:alh.length?null:true,'Pasta '+p,fora.length?'acesso: '+quem.join(', ')+'. Sem acesso: '+fora.join(', ')+(alh.length?'. Confira se deve mesmo ter acesso: '+alh.join(', '):''):'tem permissões próprias, mas com os mesmos grupos da biblioteca ('+quem.join(', ')+'). Remova quem não é da gestão');
    }catch(e){add(e.status===404?false:null,'Pasta '+p,e.status===404?'pasta não encontrada na biblioteca':'não foi possível conferir as permissões pelo app. Confira no SharePoint se só a gestão lê a pasta');}}
   const xOn=param('ENVIO_EXTERNO');
-  const COLS={[CFG.lists.docs]:['NOME','CHAVE','AREA','CODIGO','REVISAO','TIPO','ARQUIVO','HASH','DECLARACAO','ATIVO','MODELO','CAMPOS',...(xOn?['EXTERNO_REV','EXTERNO_REG']:[])],
+  const COLS={[CFG.lists.docs]:['NOME','CHAVE','AREA','CODIGO','REVISAO','TIPO','ARQUIVO','HASH','DECLARACAO','ATIVO','MODELO','CAMPOS',...(xOn?['EXTERNO_HASH','EXTERNO_REG']:[])],
    [CFG.lists.env]:['CODIGO_ENVIO','DOC','REVISAO','ARQUIVO','HASH','AREA','PESSOA','EMAIL','STATUS','DEST_ID','NOME_DOC','CODIGO_DOC','TIPO_DOC','DECLARACAO','LIBERACAO'],
    [CFG.lists.sig]:['CODIGO_VERIFICACAO','ENVELOPE','DOC','REVISAO','HASH','NOME','EMAIL','METODO','DECLARACAO','DISPOSITIVO']};
   for(const [n,need] of Object.entries(COLS)){try{const j=await api(L(n)+'/fields?$select=InternalName&$top=500');const have=new Set((j.value||[]).map(f=>f.InternalName));const falta=need.filter(c=>!have.has(c));
