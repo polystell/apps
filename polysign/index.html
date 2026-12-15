@@ -63,7 +63,7 @@
 <script src="/core/polystell.js?v=6"></script>
 <script>
 'use strict';
-const APP_VERSION='0.7.3';const APP_BUILD='2026-12-15';
+const APP_VERSION='0.7.4';const APP_BUILD='2026-12-15';
 const {$,$$,esc,icon,toast,dialog}=PS;
 const CFG={
  spHost:'https://'+PS.cfg.siteHost,
@@ -158,7 +158,8 @@ async function addSigExt(env,f){const j=await api(L(X.sig)+'/AddValidateUpdateIt
 const uploadEm=(pasta,name,buf)=>api('/_api/web/GetFolderByServerRelativeUrl('+q(PS.cfg.sitePath+'/'+CFG.lib+'/'+pasta)+')/Files/add(url='+q(name)+',overwrite=false)',{method:'POST',body:buf});
 const eIndiv=env=>String((env&&env.ARQUIVO)||'').startsWith(CFG.indiv+'/');
 /* PDF individual: 'ok' depois que o fluxo "Novo envio" grava LIBERACAO = Liberado no envio; sem isso, 'espera' nos primeiros minutos e 'atraso' depois */
-const liberacao=env=>!eIndiv(env)&&!env._ext?'':String(env.LIBERACAO||'').trim().toLowerCase()==='liberado'?'ok':(Date.now()-new Date(env.Created).getTime())/60000<CFG.liberaMin?'espera':'atraso';
+const falhaLib=env=>{const m=/falha:\s*(.+)$/i.exec(String((env&&env.LIBERACAO)||'').trim());return m?m[1].trim():'';};
+const liberacao=env=>!eIndiv(env)&&!env._ext?'':String(env.LIBERACAO||'').trim().toLowerCase()==='liberado'?'ok':falhaLib(env)?'falha':(Date.now()-new Date(env.Created).getTime())/60000<CFG.liberaMin?'espera':'atraso';
 const upload=(name,buf)=>api('/_api/web/GetFolderByServerRelativeUrl('+q(PS.cfg.sitePath+'/'+CFG.lib)+')/Files/add(url='+q(name)+',overwrite=false)',{method:'POST',body:buf});
 function logApp(e,tela){if(DB.ext){console.warn('PolySign:',tela||S.view,e&&e.message);return;}try{addItem(CFG.lists.log,{Title:new Date().toISOString(),APP:'PolySign',VERSAO:APP_VERSION,USUARIO:(DB.me&&DB.me.email)||'',TELA:tela||S.view,HTTP_STATUS:e&&e.status!=null?String(e.status):'',REQUEST_ID:(e&&e.requestId)||'',MENSAGEM:String((e&&e.message)||e).slice(0,255)}).catch(x=>console.warn('log não gravado:',x&&x.message));}catch(_){}}
 
@@ -181,14 +182,19 @@ const autorDe=(s,email)=>{const e=low(email);return !!e&&(s._byEmail===e||s._byL
 /* assinatura só vale se foi criada pela própria conta do destinatário (autor = SharePoint) e sobre o mesmo arquivo (hash) */
 const autorOk=(s,env)=>temDest(env)?(s._byId!=null&&s._byId===Number(env.DEST_ID)):autorDe(s,env.EMAIL);
 const sigValida=(s,env)=>!!s._ext===!!env._ext&&String(s.ENVELOPE)===String(env.Id)&&autorOk(s,env)&&low(s.HASH)===low(env.HASH)&&!foraDoPrazo(s,env);
-function sigOf(env){return DB.sigs.find(s=>sigValida(s,env))||null;}
+/* envio externo cancelado ou expirado: quem decide se uma assinatura feita perto do encerramento vale é o fluxo "Assinatura externa",
+   que compara os horários no servidor e, se ela veio antes, grava STATUS = Assinado. Enquanto o envio constar como encerrado, a tela não a reconhece. */
+const fechadoExt=env=>!!env&&!!env._ext&&encerrado(env);
+function sigOf(env){return fechadoExt(env)?null:(DB.sigs.find(s=>sigValida(s,env))||null);}
 /* assinatura que aponta para o envio mas não foi aceita: devolve o motivo, para a gestão enxergar em vez de sumir */
-function sigRecusada(env){const s=DB.sigs.find(x=>!!x._ext===!!env._ext&&String(x.ENVELOPE)===String(env.Id)&&!sigValida(x,env));if(!s)return '';
+function sigRecusada(env){
+ if(fechadoExt(env)&&DB.sigs.some(x=>sigValida(x,env)))return 'o envio está '+(env.STATUS==='Expirado'?'encerrado por prazo':'cancelado')+'; ela só passa a valer se o fluxo confirmar que foi feita antes do encerramento';
+ const s=DB.sigs.find(x=>!!x._ext===!!env._ext&&String(x.ENVELOPE)===String(env.Id)&&!sigValida(x,env));if(!s)return '';
  if(low(s.HASH)!==low(env.HASH))return 'o arquivo assinado é diferente do arquivo deste envio';
  if(autorOk(s,env)&&foraDoPrazo(s,env))return 'foi registrada depois do prazo deste envio';
  const quem=(s._by||s._byEmail||s._byLogin||'conta desconhecida')+(s._byId!=null?' (conta nº '+s._byId+')':' (sem identificador de conta)');
  return 'foi gravada por '+quem+', e o envio é para '+(temDest(env)?'a conta nº '+Number(env.DEST_ID):(env.EMAIL||'outra pessoa'));}
-/* desfecho único: uma assinatura válida sempre prevalece sobre o cancelamento */
+/* desfecho único. Interno: uma assinatura válida prevalece sobre o cancelamento. Externo: vale o STATUS do envio, que o fluxo decide pela ordem dos horários (ver fechadoExt). */
 const encerrado=env=>env.STATUS==='Cancelado'||(!!env._ext&&env.STATUS==='Expirado');
 /* prazo do envio externo: a tela usa o relógio do aparelho só para avisar; o que decide é a hora em que o SharePoint gravou a assinatura */
 const vencido=env=>!!env._ext&&!!env.PRAZO&&Date.now()>new Date(env.PRAZO).getTime();
@@ -341,7 +347,7 @@ async function vRead(el){
    await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;rendered=n;onScroll();}
  }catch(e){if(!still())return;integ.textContent='';
   /* PDF individual: até o fluxo liberar o arquivo para o destinatário, o SharePoint responde como se ele não existisse */
-  if((eIndiv(env)||env._ext)&&own&&(e.status===403||e.status===404)&&liberacao(env)!=='ok'){const at=liberacao(env)==='atraso';
+  if((eIndiv(env)||env._ext)&&own&&(e.status===403||e.status===404)&&liberacao(env)!=='ok'){const at=liberacao(env)!=='espera';
    box.innerHTML='<div class="wait">'+(at?'A liberação deste documento está demorando mais que o normal.<br>'+(DB.ext?'Avise quem enviou o documento.':'Avise a TI.'):'Este documento ainda está sendo liberado para você.<br>Tente de novo em alguns minutos.')+'</div>';if(at)logApp(new Error('PDF individual do envio '+env.Id+' sem liberação'),'read');return;}
   box.innerHTML='<div class="wait">Não foi possível abrir o documento.<br>'+esc(e.message||'')+'</div>';logApp(e,'read');}
 }
@@ -364,6 +370,7 @@ async function assinar(env,d,decl){
  await refresh();const e2=envBy(env._k);
  if(e2&&sigOf(e2)){S.view='done';S.envId=null;draw();toast('Documento assinado.');comprovante(e2);if(r==='novo'&&(e2._ext||param('COPIA_POR_EMAIL')))guardarCopia(e2);}
  else if(r==='check')toast('A assinatura não foi registrada. Tente novamente.','err');
+ else if(r==='novo'&&e2&&fechadoExt(e2)){S.view='pend';S.envId=null;draw();toast('Este envio foi encerrado enquanto você assinava. Fale com quem enviou o documento.','warn');}
 }
 /* cópia assinada para o e-mail: o app anexa o PDF ao próprio registro da assinatura, e o fluxo "Assinatura registrada" envia o anexo.
    Só funciona nos primeiros instantes, enquanto o fluxo ainda não travou o registro; se falhar, a assinatura não é afetada. */
@@ -458,7 +465,7 @@ function vAcomp(el){
    '<div class="seg">'+[['todos','Todos'],['pendente','Pendentes'],['assinado','Assinados'],['cancelado','Cancelados']].map(x=>'<button data-f="'+x[0]+'" aria-pressed="'+(S.filtro===x[0])+'">'+x[1]+'</button>').join('')+'</div></div>'+
   (list.length?'<div class="rows">'+list.map(e=>{const st=statusOf(e),s=sigOf(e);
    return '<div class="row"><div class="main"><div class="t">'+esc(e.PESSOA||e.EMAIL)+(e._ext?' <span class="chip blue sg-x">Externo</span>':'')+'</div><div class="meta">'+esc(e.EMAIL||'')+(e._ext&&e.EMPRESA?' · '+esc(e.EMPRESA):'')+' · '+esc(docName(e))+' · Rev. '+esc(e.REVISAO||'—')+(e.AREA?' · '+esc(e.AREA):'')+'</div><div class="meta">Enviado em '+esc(dth(e.Created))+(e._by&&e._ext?' por '+esc(e._by):'')+(s?' · Assinado em '+esc(dth(s.Created)):e._ext&&e.PRAZO&&st==='pendente'?' · Prazo para assinar: '+esc(dia(e.PRAZO))+(vencido(e)?' (vencido, aguardando o fluxo encerrar)':''):'')+'</div>'+(st!=='assinado'&&sigRecusada(e)?'<div class="meta" style="color:var(--err)">Há uma assinatura não reconhecida: '+esc(sigRecusada(e))+'.</div>':'')+
-    (st==='pendente'&&liberacao(e)==='espera'?'<div class="meta">'+(e._ext?'Aguardando o fluxo criar o acesso e avisar a pessoa.':'Aguardando o fluxo liberar o arquivo para a pessoa.')+'</div>':st==='pendente'&&liberacao(e)==='atraso'?'<div class="meta" style="color:var(--err)">'+(e._ext?'O acesso da pessoa ainda não foi criado. Confira o fluxo “Envio externo” no Power Automate.':'O arquivo ainda não foi liberado para a pessoa. Confira o fluxo “Novo envio” no Power Automate.')+'</div>':'')+'</div>'+
+    (st==='pendente'&&liberacao(e)==='espera'?'<div class="meta">'+(e._ext?'Aguardando o fluxo criar o acesso e avisar a pessoa.':'Aguardando o fluxo liberar o arquivo para a pessoa.')+'</div>':st!=='assinado'&&falhaLib(e)?'<div class="meta" style="color:var(--err)">'+(st==='pendente'?'O fluxo não liberou o acesso: ':'Envio encerrado sem acesso liberado: ')+esc(falhaLib(e))+'.'+(st==='pendente'?' Corrija a causa, cancele este envio e envie de novo.':'')+'</div>':st==='pendente'&&liberacao(e)==='atraso'?'<div class="meta" style="color:var(--err)">'+(e._ext?'O acesso da pessoa ainda não foi criado. Confira o fluxo “Envio externo” no Power Automate.':'O arquivo ainda não foi liberado para a pessoa. Confira o fluxo “Novo envio” no Power Automate.')+'</div>':'')+'</div>'+
    '<div class="act">'+(st==='assinado'?'<span class="chip ok dot">Assinado</span><button class="btn sm" data-comp="'+e._k+'">Comprovante</button>':st==='pendente'?'<span class="chip warn dot">Pendente</span><button class="btn sm danger" data-canc="'+e._k+'">Cancelar envio</button>':'<span class="chip">'+(e.STATUS==='Expirado'?'Prazo vencido':'Cancelado')+'</span>')+'</div></div>';}).join('')+'</div>'
   :'<div class="empty">Nenhum envio para este filtro.</div>')+'</div>'+foot();
  $('#sg-upd').onclick=refresh;
@@ -485,6 +492,7 @@ async function cancelar(env){
    e respeita as permissões: cada pessoa valida as próprias assinaturas; a gestão valida as de todos. */
 const normCod=t=>{let c=String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.startsWith('PS'))c=c.slice(2);return c.length===12?'PS-'+c.slice(0,4)+'-'+c.slice(4,8)+'-'+c.slice(8):'';};
 function motivoInvalida(s,env){if(String(s.ENVELOPE)!==String(env.Id))return 'o registro aponta para outro envio';
+ if(fechadoExt(env)&&sigValida(s,env))return 'o envio foi '+(env.STATUS==='Expirado'?'encerrado por prazo':'cancelado')+' e o fluxo não confirmou que a assinatura foi feita antes disso';
  if(low(s.HASH)!==low(env.HASH))return 'o arquivo assinado é diferente do arquivo do envio';
  if(autorOk(s,env)&&foraDoPrazo(s,env))return 'a assinatura foi registrada depois do prazo do envio';
  return 'o registro não foi gravado pela conta da pessoa a quem o documento foi enviado';}
@@ -514,7 +522,7 @@ function vValid(el){
    if(!ss.length&&extHist()&&DB.extOk&&isGestor()){ss=await items(X.sig,'$filter='+enc('CODIGO_VERIFICACAO eq '+q(cod)),true);xe=ss.length>0;}
    if(!ss.length)V.res={tipo:'nada',cod};
    else{const sg=ss[0],n=Number(sg.ENVELOPE),ev=Number.isFinite(n)?await items(xe?X.env:CFG.lists.env,'$filter='+enc('Id eq '+n),xe):[];
-    V.res=ev.length?{tipo:'achou',s:sg,env:ev[0],ok:sigValida(sg,ev[0])}:{tipo:'semenvio'};}
+    V.res=ev.length?{tipo:'achou',s:sg,env:ev[0],ok:sigValida(sg,ev[0])&&!fechadoExt(ev[0])}:{tipo:'semenvio'};}
   }catch(e){logApp(e,'validar');V.res={tipo:'erro',msg:e.message};}
   if(S.view==='valid')vValid(el);};
  const vf=$('#sg-vf');if(vf)vf.onchange=async()=>{const fl=vf.files[0],o=$('#sg-vfr');if(!fl)return;o.textContent='Conferindo…';
