@@ -63,7 +63,7 @@
 <script src="/core/polystell.js?v=6"></script>
 <script>
 'use strict';
-const APP_VERSION='0.7.2';const APP_BUILD='2026-12-14';
+const APP_VERSION='0.7.3';const APP_BUILD='2026-12-15';
 const {$,$$,esc,icon,toast,dialog}=PS;
 const CFG={
  spHost:'https://'+PS.cfg.siteHost,
@@ -194,6 +194,8 @@ const encerrado=env=>env.STATUS==='Cancelado'||(!!env._ext&&env.STATUS==='Expira
 const vencido=env=>!!env._ext&&!!env.PRAZO&&Date.now()>new Date(env.PRAZO).getTime();
 const foraDoPrazo=(s,env)=>!!env._ext&&!!env.PRAZO&&new Date(s.Created).getTime()>new Date(env.PRAZO).getTime();
 const statusOf=env=>sigOf(env)?'assinado':encerrado(env)?'cancelado':'pendente';
+/* um envio segura novo envio da mesma revisão enquanto está assinado ou ainda pode ser assinado */
+const seguraReenvio=e=>!!sigOf(e)||(!encerrado(e)&&!vencido(e));
 /* cópia histórica: nome, código, tipo e declaração valem como estavam quando o envio foi criado
    (e, depois de assinado, a declaração é a que ficou gravada na assinatura) */
 function snap(env){const d=docOf(env.DOC)||{},sg=sigOf(env),cong=env.NOME_DOC!=null&&env.NOME_DOC!=='';
@@ -366,8 +368,14 @@ async function assinar(env,d,decl){
 /* cópia assinada para o e-mail: o app anexa o PDF ao próprio registro da assinatura, e o fluxo "Assinatura registrada" envia o anexo.
    Só funciona nos primeiros instantes, enquanto o fluxo ainda não travou o registro; se falhar, a assinatura não é afetada. */
 /* como a pessoa de fora provou quem é: vem do próprio login (campo idp do Microsoft Entra), não do que ela digita */
-function metodoExt(){const idp=low(acct&&acct.idTokenClaims&&acct.idTokenClaims.idp);
- return idp==='mail'?'Convidado · código de uso único enviado ao e-mail':idp==='live.com'?'Convidado · conta Microsoft pessoal':idp?'Convidado · conta corporativa de outra organização':'Convidado · conta externa verificada pelo Microsoft Entra';}
+const IDP_MSA='9188040d-6c67-4c5b-b112-36a304b66dad';
+function metodoDe(idpBruto){const idp=low(idpBruto);
+ if(idp==='mail')return 'Convidado · código de uso único enviado ao e-mail';
+ if(idp==='live.com'||idp.includes(IDP_MSA))return 'Convidado · conta Microsoft pessoal';
+ /* só afirma "outra organização" quando o emissor é mesmo um tenant do Entra; o resto fica no rótulo neutro */
+ if(/^https:\/\/(sts\.windows\.net|login\.microsoftonline\.com)\/[0-9a-f-]{36}(\/|$)/.test(idp))return 'Convidado · conta corporativa de outra organização';
+ return 'Convidado · conta externa verificada pelo Microsoft Entra';}
+function metodoExt(){return metodoDe(acct&&acct.idTokenClaims&&acct.idTokenClaims.idp);}
 const dia=v=>v?new Date(v).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'}):'—';
 async function guardarCopia(env){const s=sigOf(env);if(!s)return;
  try{const p=await pdfAssinado(env),b=p.bytes;
@@ -591,7 +599,9 @@ function validaExt(p){if(!p||!p.ext||p.nome.length<5||!/\S\s+\S/.test(p.nome))re
  if(p.email.length>150||!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(p.email))return 'Informe um e-mail válido.';
  if(CFG.ext.dominios.includes(p.email.split('@').pop()))return 'Este e-mail é da Polystell. Para quem tem conta da Polystell, use “Colaborador com conta Polystell”.';
  if(p.whats&&!/^\d{10,13}$/.test(p.whats))return 'O WhatsApp precisa ter o DDD e o número.';return '';}
-const prazoExt=()=>new Date(Date.now()+paramNum('EXT_PRAZO_DIAS')*864e5);
+const prazoDe=(agora,dias)=>{const d=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(agora+dias*864e5));
+ return new Date(d+'T23:59:59-03:00');};
+const prazoExt=()=>prazoDe(Date.now(),paramNum('EXT_PRAZO_DIAS'));
 const camposExt=p=>({EMPRESA:p.empresa||'',WHATSAPP:param('EXT_WHATSAPP')?(p.whats||''):'',PRAZO:prazoExt().toISOString()});
 /* o PDF pronto é copiado uma vez por revisão para a biblioteca do site externo; a cópia só vale se bater com o código de integridade do cadastro */
 async function arquivoExt(d){let buf=null;try{buf=await download(d.ARQUIVO,true);}catch(e){if(e.status!==404)throw e;}
@@ -685,7 +695,7 @@ async function enviar(){
  /* defesa dupla: a tela já filtra, o envio revalida */
  if(ex){if(!extPode(d)){toast('Este documento não está liberado para pessoas de fora.','err');return;}const bad=S.sel.map(validaExt).find(Boolean);if(bad){toast(bad,'err');return;}}
  else if(S.sel.some(p=>p.ext)){S.sel=[];draw();toast('Monte a lista de pessoas de novo.','err');return;}
- const ja=new Set(DB.envs.filter(e=>e.DOC===d.CHAVE&&String(e.REVISAO)===String(d.REVISAO)&&!encerrado(e)).map(e=>low(e.EMAIL)));
+ const ja=new Set(DB.envs.filter(e=>e.DOC===d.CHAVE&&String(e.REVISAO)===String(d.REVISAO)&&seguraReenvio(e)).map(e=>low(e.EMAIL)));
  const novos=S.sel.filter(p=>!ja.has(p.email)),pul=S.sel.length-novos.length;
  if(!novos.length){toast('Todas as pessoas escolhidas já receberam esta revisão.','warn');return;}
  const r=await dialog({title:ex?'Confirmar envio para fora da Polystell':'Confirmar envio',html:'<p><b>'+esc(d.NOME)+'</b> · Revisão '+esc(d.REVISAO)+'</p><p>'+novos.length+(novos.length>1?' pessoas vão':' pessoa vai')+' receber o documento para assinar.'+(pul?' '+pul+' já '+(pul>1?'tinham':'tinha')+' recebido e '+(pul>1?'ficam':'fica')+' de fora.':'')+'</p>'+
