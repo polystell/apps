@@ -63,7 +63,7 @@
 <script src="/core/polystell.js?v=6"></script>
 <script>
 'use strict';
-const APP_VERSION='0.7.6';const APP_BUILD='2026-12-16';
+const APP_VERSION='0.7.7';const APP_BUILD='2026-12-16';
 const {$,$$,esc,icon,toast,dialog}=PS;
 const CFG={
  spHost:'https://'+PS.cfg.siteHost,
@@ -910,7 +910,7 @@ function tAcessos(el){
  el.innerHTML='<div class="panel"><div class="panel-h">'+icon('users')+'<h2>Quem administra</h2></div>'+
   '<div class="field" style="max-width:520px"><label for="sg-ap">Liberar acesso para</label><div class="pick"><input type="search" id="sg-ap" placeholder="Digite o nome ou o e-mail" autocomplete="off"><div class="menu" id="sg-am" hidden></div></div></div>'+
   (ppl.length?'<div class="rows">'+ppl.map((p,i)=>'<div class="row"><div class="main"><div class="t">'+esc(p.nome)+'</div><div class="meta">'+esc(p.email)+'</div><div class="tags">'+p.keys.sort().map(k=>'<span class="chip '+(k===CFG.adminKey?'blue':'')+'">'+esc(papelNome(k))+'</span>').join('')+'</div></div><div class="act"><button class="btn sm" data-ed="'+i+'">Editar</button></div></div>').join('')+'</div>':'<div class="empty">Ninguém liberado ainda.</div>')+
-  '</div><div class="note">O administrador vê e gerencia todas as áreas. O gestor cadastra, envia e acompanha só os documentos da própria área. Para conseguir gravar, a pessoa também precisa fazer parte do grupo “'+esc(CFG.grupo)+'” do Microsoft 365, que tem Edição nas listas do PolySign.</div>';
+  '</div><div class="note">O administrador vê e gerencia todas as áreas. O gestor cadastra, envia e acompanha só os documentos da própria área. Para conseguir gravar, a pessoa também precisa fazer parte do grupo “'+esc(CFG.grupo)+'” do Microsoft 365, que pode criar e alterar itens nas listas do PolySign.</div>';
  $$('[data-ed]',el).forEach(b=>b.onclick=()=>acessoForm(ppl[+b.dataset.ed]));
  const inp=$('#sg-ap'),menu=$('#sg-am');
  inp.oninput=()=>{clearTimeout(pickT);const t=inp.value.trim();if(t.length<3){menu.hidden=true;return;}
