@@ -63,7 +63,7 @@
 <script src="/core/polystell.js?v=6"></script>
 <script>
 'use strict';
-const APP_VERSION='0.7.4';const APP_BUILD='2026-12-15';
+const APP_VERSION='0.7.5';const APP_BUILD='2026-12-16';
 const {$,$$,esc,icon,toast,dialog}=PS;
 const CFG={
  spHost:'https://'+PS.cfg.siteHost,
@@ -200,8 +200,13 @@ const encerrado=env=>env.STATUS==='Cancelado'||(!!env._ext&&env.STATUS==='Expira
 const vencido=env=>!!env._ext&&!!env.PRAZO&&Date.now()>new Date(env.PRAZO).getTime();
 const foraDoPrazo=(s,env)=>!!env._ext&&!!env.PRAZO&&new Date(s.Created).getTime()>new Date(env.PRAZO).getTime();
 const statusOf=env=>sigOf(env)?'assinado':encerrado(env)?'cancelado':'pendente';
+/* externo, para a gestão: a tela e o fluxo “Assinatura externa” têm de chegar à mesma conclusão.
+   confirmacao: a assinatura confere pelas regras da tela, mas o fluxo ainda não gravou STATUS = Assinado ('espera' nos primeiros minutos, 'atraso' depois).
+   semRegistro: o fluxo gravou STATUS = Assinado, mas a assinatura não está na lista (registro apagado ou fora do alcance de quem consulta). */
+const confirmacao=env=>{if(!env||!env._ext||env.STATUS==='Assinado')return '';const s=sigOf(env);return !s?'':(Date.now()-new Date(s.Created).getTime())/60000<CFG.liberaMin?'espera':'atraso';};
+const semRegistro=env=>!!env&&!!env._ext&&env.STATUS==='Assinado'&&!sigOf(env);
 /* um envio segura novo envio da mesma revisão enquanto está assinado ou ainda pode ser assinado */
-const seguraReenvio=e=>!!sigOf(e)||(!encerrado(e)&&!vencido(e));
+const seguraReenvio=e=>!!sigOf(e)||semRegistro(e)||(!encerrado(e)&&!vencido(e));
 /* cópia histórica: nome, código, tipo e declaração valem como estavam quando o envio foi criado
    (e, depois de assinado, a declaração é a que ficou gravada na assinatura) */
 function snap(env){const d=docOf(env.DOC)||{},sg=sigOf(env),cong=env.NOME_DOC!=null&&env.NOME_DOC!=='';
@@ -463,10 +468,11 @@ function vAcomp(el){
    '<select id="sg-d" aria-label="Documento"><option value="">Todos os documentos</option>'+docsM.map(d=>'<option value="'+esc(d.CHAVE)+'"'+(S.doc===d.CHAVE?' selected':'')+'>'+esc(d.NOME)+'</option>').join('')+'</select>'+
    (xo?'<select id="sg-o" aria-label="Internos ou pessoas de fora" style="min-width:190px">'+[['todos','Internos e externos'],['int','Só internos'],['ext','Só pessoas de fora']].map(o=>'<option value="'+o[0]+'"'+(S.orig===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>':'')+
    '<div class="seg">'+[['todos','Todos'],['pendente','Pendentes'],['assinado','Assinados'],['cancelado','Cancelados']].map(x=>'<button data-f="'+x[0]+'" aria-pressed="'+(S.filtro===x[0])+'">'+x[1]+'</button>').join('')+'</div></div>'+
-  (list.length?'<div class="rows">'+list.map(e=>{const st=statusOf(e),s=sigOf(e);
-   return '<div class="row"><div class="main"><div class="t">'+esc(e.PESSOA||e.EMAIL)+(e._ext?' <span class="chip blue sg-x">Externo</span>':'')+'</div><div class="meta">'+esc(e.EMAIL||'')+(e._ext&&e.EMPRESA?' · '+esc(e.EMPRESA):'')+' · '+esc(docName(e))+' · Rev. '+esc(e.REVISAO||'—')+(e.AREA?' · '+esc(e.AREA):'')+'</div><div class="meta">Enviado em '+esc(dth(e.Created))+(e._by&&e._ext?' por '+esc(e._by):'')+(s?' · Assinado em '+esc(dth(s.Created)):e._ext&&e.PRAZO&&st==='pendente'?' · Prazo para assinar: '+esc(dia(e.PRAZO))+(vencido(e)?' (vencido, aguardando o fluxo encerrar)':''):'')+'</div>'+(st!=='assinado'&&sigRecusada(e)?'<div class="meta" style="color:var(--err)">Há uma assinatura não reconhecida: '+esc(sigRecusada(e))+'.</div>':'')+
-    (st==='pendente'&&liberacao(e)==='espera'?'<div class="meta">'+(e._ext?'Aguardando o fluxo criar o acesso e avisar a pessoa.':'Aguardando o fluxo liberar o arquivo para a pessoa.')+'</div>':st!=='assinado'&&falhaLib(e)?'<div class="meta" style="color:var(--err)">'+(st==='pendente'?'O fluxo não liberou o acesso: ':'Envio encerrado sem acesso liberado: ')+esc(falhaLib(e))+'.'+(st==='pendente'?' Corrija a causa, cancele este envio e envie de novo.':'')+'</div>':st==='pendente'&&liberacao(e)==='atraso'?'<div class="meta" style="color:var(--err)">'+(e._ext?'O acesso da pessoa ainda não foi criado. Confira o fluxo “Envio externo” no Power Automate.':'O arquivo ainda não foi liberado para a pessoa. Confira o fluxo “Novo envio” no Power Automate.')+'</div>':'')+'</div>'+
-   '<div class="act">'+(st==='assinado'?'<span class="chip ok dot">Assinado</span><button class="btn sm" data-comp="'+e._k+'">Comprovante</button>':st==='pendente'?'<span class="chip warn dot">Pendente</span><button class="btn sm danger" data-canc="'+e._k+'">Cancelar envio</button>':'<span class="chip">'+(e.STATUS==='Expirado'?'Prazo vencido':'Cancelado')+'</span>')+'</div></div>';}).join('')+'</div>'
+  (list.length?'<div class="rows">'+list.map(e=>{const st=statusOf(e),s=sigOf(e),sr=semRegistro(e),cf=confirmacao(e);
+   return '<div class="row"><div class="main"><div class="t">'+esc(e.PESSOA||e.EMAIL)+(e._ext?' <span class="chip blue sg-x">Externo</span>':'')+'</div><div class="meta">'+esc(e.EMAIL||'')+(e._ext&&e.EMPRESA?' · '+esc(e.EMPRESA):'')+' · '+esc(docName(e))+' · Rev. '+esc(e.REVISAO||'—')+(e.AREA?' · '+esc(e.AREA):'')+'</div><div class="meta">Enviado em '+esc(dth(e.Created))+(e._by&&e._ext?' por '+esc(e._by):'')+(s?' · Assinado em '+esc(dth(s.Created)):e._ext&&e.PRAZO&&st==='pendente'&&!sr?' · Prazo para assinar: '+esc(dia(e.PRAZO))+(vencido(e)?' (vencido, aguardando o fluxo encerrar)':''):'')+'</div>'+(st!=='assinado'&&sigRecusada(e)?'<div class="meta" style="color:var(--err)">Há uma assinatura não reconhecida: '+esc(sigRecusada(e))+'.</div>':'')+
+    (sr?'<div class="meta" style="color:var(--err)">O fluxo marcou este envio como assinado, mas o registro da assinatura não foi encontrado. Não cancele nem envie de novo: fale com a TI.</div>':cf==='espera'?'<div class="meta">Aguardando o fluxo confirmar a assinatura e enviar a cópia por e-mail.</div>':cf==='atraso'?'<div class="meta" style="color:var(--err)">O fluxo ainda não confirmou esta assinatura. Confira o fluxo “Assinatura externa” no Power Automate.</div>':'')+
+    (sr?'':st==='pendente'&&liberacao(e)==='espera'?'<div class="meta">'+(e._ext?'Aguardando o fluxo criar o acesso e avisar a pessoa.':'Aguardando o fluxo liberar o arquivo para a pessoa.')+'</div>':st!=='assinado'&&falhaLib(e)?'<div class="meta" style="color:var(--err)">'+(st==='pendente'?'O fluxo não liberou o acesso: ':'Envio encerrado sem acesso liberado: ')+esc(falhaLib(e))+'.'+(st==='pendente'?' Corrija a causa, cancele este envio e envie de novo.':'')+'</div>':st==='pendente'&&liberacao(e)==='atraso'?'<div class="meta" style="color:var(--err)">'+(e._ext?'O acesso da pessoa ainda não foi criado. Confira o fluxo “Envio externo” no Power Automate.':'O arquivo ainda não foi liberado para a pessoa. Confira o fluxo “Novo envio” no Power Automate.')+'</div>':'')+'</div>'+
+   '<div class="act">'+(st==='assinado'?'<span class="chip ok dot">Assinado</span><button class="btn sm" data-comp="'+e._k+'">Comprovante</button>':sr?'<span class="chip err dot">Assinado, sem registro</span>':st==='pendente'?'<span class="chip warn dot">Pendente</span><button class="btn sm danger" data-canc="'+e._k+'">Cancelar envio</button>':'<span class="chip">'+(e.STATUS==='Expirado'?'Prazo vencido':'Cancelado')+'</span>')+'</div></div>';}).join('')+'</div>'
   :'<div class="empty">Nenhum envio para este filtro.</div>')+'</div>'+foot();
  $('#sg-upd').onclick=refresh;
  $('#sg-q').oninput=e=>{S.busca=e.target.value;const p=e.target.selectionStart;vAcomp(el);const i=$('#sg-q');i.focus();i.setSelectionRange(p,p);};
@@ -478,6 +484,7 @@ function vAcomp(el){
 }
 async function cancelar(env){
  if(!env||!canManage(env.AREA)){toast('Sem permissão para esta área.','err');return;}
+ if(semRegistro(env)){toast('O fluxo já marcou este envio como assinado. Ele não pode ser cancelado.','warn');return;}
  const r=await dialog({title:'Cancelar envio',html:'<p>O documento deixa de aparecer para <b>'+esc(env.PESSOA||env.EMAIL)+'</b>. O registro do envio é mantido.</p>'+(env._ext?'<p>Por ser uma pessoa de fora, o fluxo também retira o acesso dela a este documento.</p>':''),
   actions:[{label:'Voltar',value:false},{label:'Cancelar envio',kind:'danger solid',onClick:async()=>{try{
     /* defesa dupla: confere no servidor se a pessoa já assinou antes de cancelar */
@@ -873,18 +880,19 @@ function tExternos(el){
  const vazio=(t,d)=>'<div class="panel"><div class="empty">'+icon('shield')+'<br><b style="font-size:15px;color:var(--ink)">'+t+'</b><br>'+d+'</div></div>';
  if(!extHist()){el.innerHTML=vazio('Envio externo desligado','Nenhuma pessoa de fora recebe documentos pelo PolySign.<br>Para ligar, crie o site externo e os fluxos e depois ative em Parâmetros.');return;}
  if(!DB.extOk){el.innerHTML='<div class="panel"><div class="banner err"><span>O site externo não respondeu. Confira em Diagnóstico.</span></div></div>';return;}
- const rev=paramNum('EXT_REVOGA_DIAS'),by=new Map(),lib=e=>low(e.LIBERACAO)==='liberado';
+ /* situação do acesso por envio: 'com' = liberado; 'sem' = o fluxo de retirada já passou; 'ver' = em preparação ou com falha (pode haver permissão parcial até a retirada) */
+ const rev=paramNum('EXT_REVOGA_DIAS'),by=new Map(),sit=e=>{const l=low(e.LIBERACAO);return l==='liberado'?'com':l.startsWith('retirado')?'sem':'ver';},lib=e=>sit(e)==='com';
  DB.envs.filter(e=>e._ext).forEach(e=>{const k=low(e.EMAIL);if(!by.has(k))by.set(k,{email:k,nome:e.PESSOA||k,empresa:'',envs:[]});const p=by.get(k);p.envs.push(e);if(e.EMPRESA)p.empresa=e.EMPRESA;});
  const fim=e=>{const st=statusOf(e);return st==='pendente'?(e.PRAZO?new Date(e.PRAZO).getTime():0):st==='assinado'?new Date(sigOf(e).Created).getTime()+rev*864e5:0;};
- const ps=[...by.values()].map(p=>{const at=p.envs.filter(lib);return {...p,pen:p.envs.filter(e=>statusOf(e)==='pendente').length,ass:p.envs.filter(e=>statusOf(e)==='assinado').length,ativo:at.length>0,nat:at.length,atr:at.filter(e=>{const f=fim(e);return !f||f<Date.now()-864e5;}).length,ate:Math.max(0,...at.map(fim)),ult:p.envs.map(e=>e.Created).sort().pop()};})
-  .sort((a,b)=>(b.ativo-a.ativo)||PS.norm(a.nome).localeCompare(PS.norm(b.nome)));
+ const ps=[...by.values()].map(p=>{const at=p.envs.filter(lib);return {...p,pen:p.envs.filter(e=>statusOf(e)==='pendente').length,ass:p.envs.filter(e=>statusOf(e)==='assinado').length,ativo:at.length>0,ver:p.envs.some(e=>sit(e)==='ver'),nat:at.length,atr:at.filter(e=>{const f=fim(e);return !f||f<Date.now()-864e5;}).length,ate:Math.max(0,...at.map(fim)),ult:p.envs.map(e=>e.Created).sort().pop()};})
+  .sort((a,b)=>((b.ativo*2+b.ver)-(a.ativo*2+a.ver))||PS.norm(a.nome).localeCompare(PS.norm(b.nome)));
  el.innerHTML=(param('ENVIO_EXTERNO')?'':'<div class="banner warn"><span>Novos envios para pessoas de fora estão pausados. O histórico, os comprovantes e a situação dos acessos continuam visíveis.</span></div>')+'<div class="kpis"><div class="kpi"><b>'+ps.length+'</b><span>Pessoas de fora</span></div><div class="kpi"><b>'+ps.filter(p=>p.ativo).length+'</b><span>Com acesso agora</span></div><div class="kpi'+(ps.some(p=>p.pen)?' alert':'')+'"><b>'+ps.reduce((t,p)=>t+p.pen,0)+'</b><span>Aguardando assinatura</span></div><div class="kpi"><b>'+ps.reduce((t,p)=>t+p.ass,0)+'</b><span>Assinados</span></div></div>'+
   '<div class="panel"><div class="panel-h">'+icon('shield')+'<h2>Pessoas de fora com envios</h2></div>'+
   (ps.length?'<div class="rows">'+ps.map(p=>'<div class="row"><div class="main"><div class="t">'+esc(p.nome)+'</div><div class="meta">'+esc(p.email+(p.empresa?' · '+p.empresa:''))+'</div>'+
     '<div class="meta">'+p.envs.length+(p.envs.length>1?' envios':' envio')+' · '+p.pen+(p.pen===1?' pendente':' pendentes')+' · '+p.ass+(p.ass===1?' assinado':' assinados')+' · último em '+esc(dia(p.ult))+'</div></div>'+
-    '<div class="act">'+(!p.ativo?'<span class="chip">Sem acesso</span>':(p.atr?'<span class="chip warn dot" title="Acesso que já deveria ter sido retirado. Confira os fluxos no Power Automate.">'+p.atr+(p.atr>1?' retiradas atrasadas':' retirada atrasada')+'</span>':'')+(p.nat>p.atr?'<span class="chip ok dot">Com acesso até '+esc(dia(p.ate))+'</span>':''))+'</div></div>').join('')+'</div>'
+    '<div class="act">'+(p.ver?'<span class="chip warn dot" title="Há envio em preparação ou com falha na liberação. O acesso pode ter sido criado em parte; o fluxo de retirada encerra na próxima execução.">A verificar</span>':'')+(!p.ativo?(p.ver?'':'<span class="chip">Sem acesso</span>'):(p.atr?'<span class="chip warn dot" title="Acesso que já deveria ter sido retirado. Confira os fluxos no Power Automate.">'+p.atr+(p.atr>1?' retiradas atrasadas':' retirada atrasada')+'</span>':'')+(p.nat>p.atr?'<span class="chip ok dot">Com acesso até '+esc(dia(p.ate))+'</span>':''))+'</div></div>').join('')+'</div>'
    :'<div class="empty">Nenhum envio para pessoas de fora até agora.</div>')+'</div>'+
-  '<div class="note">Somente consulta. O acesso de cada pessoa é criado no envio e retirado pelos fluxos, sem ação da TI: no fim do prazo para assinar ('+paramNum('EXT_PRAZO_DIAS')+' dias) ou '+(rev?rev+' dias depois da assinatura':'logo depois da assinatura')+'. A pessoa só enxerga os documentos enviados para o e-mail dela, no site externo; o site Apps e os demais aplicativos não são liberados.</div>';
+  '<div class="note">Somente consulta. O acesso de cada pessoa é criado no envio e retirado pelos fluxos, sem ação da TI: no fim do prazo para assinar ('+paramNum('EXT_PRAZO_DIAS')+' dias) ou '+(rev?rev+' dias depois da assinatura':'logo depois da assinatura')+'. A pessoa só enxerga os documentos enviados para o e-mail dela, no site externo; o site Apps e os demais aplicativos não são liberados. “A verificar” indica envio em preparação ou com falha na liberação, que o fluxo de retirada encerra sozinho.</div>';
 }
 function tAcessos(el){
  const by=new Map();DB.acessos.filter(a=>isTrue(a.ATIVO)).forEach(a=>{const k=low(a.Title);if(!by.has(k))by.set(k,{email:k,nome:a.PESSOA||k,keys:[]});by.get(k).keys.push(String(a.APP));});
