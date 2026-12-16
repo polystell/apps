@@ -63,7 +63,7 @@
 <script src="/core/polystell.js?v=6"></script>
 <script>
 'use strict';
-const APP_VERSION='0.7.5';const APP_BUILD='2026-12-16';
+const APP_VERSION='0.7.6';const APP_BUILD='2026-12-16';
 const {$,$$,esc,icon,toast,dialog}=PS;
 const CFG={
  spHost:'https://'+PS.cfg.siteHost,
@@ -206,6 +206,9 @@ const statusOf=env=>sigOf(env)?'assinado':encerrado(env)?'cancelado':'pendente';
 const confirmacao=env=>{if(!env||!env._ext||env.STATUS==='Assinado')return '';const s=sigOf(env);return !s?'':(Date.now()-new Date(s.Created).getTime())/60000<CFG.liberaMin?'espera':'atraso';};
 const semRegistro=env=>!!env&&!!env._ext&&env.STATUS==='Assinado'&&!sigOf(env);
 /* um envio segura novo envio da mesma revisão enquanto está assinado ou ainda pode ser assinado */
+/* para o destinatário: só é pendência o que ainda depende dele; assinado sem registro fica “em conferência” */
+const aAssinar=e=>statusOf(e)==='pendente'&&!semRegistro(e);
+const TXT_CONF='Este documento já consta como assinado. Estamos conferindo o registro da sua assinatura. Você não precisa fazer nada.';
 const seguraReenvio=e=>!!sigOf(e)||semRegistro(e)||(!encerrado(e)&&!vencido(e));
 /* cópia histórica: nome, código, tipo e declaração valem como estavam quando o envio foi criado
    (e, depois de assinado, a declaração é a que ficou gravada na assinatura) */
@@ -278,7 +281,7 @@ function draw(){
  if((['acomp','enviar','docs'].includes(S.view)&&!isGestor())||(S.view==='seg'&&!DB.admin))S.view='pend';
  if(DB.ext&&!['pend','done','read'].includes(S.view))S.view='pend';
  const v=S.view;UI.setCurrent(v==='read'?'pend':v,TITLES[v]);
- const pend=mine().filter(e=>statusOf(e)==='pendente').length;
+ const pend=mine().filter(aAssinar).length;
  const cnt={pend:pend?{n:pend,alert:true}:0};
  if(isGestor())cnt.acomp=managed().filter(e=>statusOf(e)==='pendente').length;
  UI.setCounts(cnt);
@@ -288,12 +291,16 @@ function draw(){
 
 /* ---------------- minhas pendências ---------------- */
 function vPend(el){
- const list=mine().filter(e=>statusOf(e)==='pendente').sort((a,b)=>String(a.Created).localeCompare(String(b.Created)));
+ const list=mine().filter(aAssinar).sort((a,b)=>String(a.Created).localeCompare(String(b.Created))),conf=mine().filter(semRegistro);
  el.innerHTML=head('Para assinar',list.length?(DB.ext?'Leia cada documento até o fim e assine. A assinatura fica ligada ao e-mail com que você entrou.':'Leia cada documento até o fim e assine com a sua conta Microsoft.'):'')+
-  (list.length?'<div class="sg-cards">'+list.map(e=>{const d=snap(e);
+  (list.length||conf.length?'<div class="sg-cards">'+list.map(e=>{const d=snap(e);
    return '<article class="sg-card"><div class="tags"><span class="chip blue">'+esc(d.TIPO||'Documento')+'</span>'+(e.AREA?'<span class="chip">'+esc(e.AREA)+'</span>':'')+(vencido(e)?'<span class="chip err dot">Prazo vencido</span>':'<span class="chip warn dot">Aguardando sua assinatura</span>')+'</div>'+
     '<h3>'+esc(docName(e))+'</h3><div class="meta">'+esc((d.CODIGO||e.DOC)+' · Revisão '+(e.REVISAO||'—'))+'<br>Enviado em '+esc(dth(e.Created))+(e._by?' por '+esc(e._by):'')+(e._ext&&e.PRAZO?'<br>Assine até '+esc(dia(e.PRAZO)):'')+'</div>'+
-    '<button class="btn primary" data-open="'+e._k+'">'+icon('edit')+'Ler e assinar</button></article>';}).join('')+'</div>'
+    '<button class="btn primary" data-open="'+e._k+'">'+icon('edit')+'Ler e assinar</button></article>';}).join('')+
+   conf.map(e=>{const d=snap(e);
+   return '<article class="sg-card"><div class="tags"><span class="chip blue">'+esc(d.TIPO||'Documento')+'</span>'+(e.AREA?'<span class="chip">'+esc(e.AREA)+'</span>':'')+'<span class="chip dot">Assinatura em conferência</span></div>'+
+    '<h3>'+esc(docName(e))+'</h3><div class="meta">'+esc((d.CODIGO||e.DOC)+' · Revisão '+(e.REVISAO||'—'))+'<br>Enviado em '+esc(dth(e.Created))+(e._by?' por '+esc(e._by):'')+'<br>'+TXT_CONF+'</div>'+
+    '<button class="btn" data-open="'+e._k+'">Ver documento</button></article>';}).join('')+'</div>'
   :'<div class="panel"><div class="empty">'+icon('approve')+'<br><b style="font-size:15px;color:var(--ink)">Tudo em dia</b><br>Você não tem documentos aguardando assinatura.</div></div>')+foot();
  $$('[data-open]',el).forEach(b=>b.onclick=()=>{S.envId=b.dataset.open;S.view='read';draw();});
 }
@@ -314,7 +321,7 @@ function loadPdfJs(){if(!pdfReady)pdfReady=import(CFG.pdfjs).then(m=>{if(!m||!m.
 async function vRead(el){
  const env=envBy(S.envId);
  if(!env||(!isMine(env)&&!canManage(env.AREA))){S.view='pend';draw();return;}
- const d=snap(env),st=statusOf(env),own=isMine(env),venc=st==='pendente'&&vencido(env),canSign=own&&st==='pendente'&&!venc;
+ const d=snap(env),st=statusOf(env),sr=semRegistro(env),own=isMine(env),venc=st==='pendente'&&!sr&&vencido(env),canSign=own&&st==='pendente'&&!sr&&!venc;
  const decl=d.decl;
  el.innerHTML=head(docName(env),(d.codigo||env.DOC)+' · Revisão '+(env.REVISAO||'—'),'<button class="btn" id="sg-back">'+icon('back')+'Voltar</button>')+
   '<div class="sg-zoom"><button type="button" class="btn sm" id="sg-zm" aria-pressed="false">'+icon('plus')+'Ampliar o texto</button></div>'+
@@ -325,7 +332,7 @@ async function vRead(el){
    (canSign?'<div class="sg-decl">'+esc(decl)+'</div><label class="sg-chk"><input type="checkbox" id="sg-ok" disabled><span>Li e concordo com o documento</span></label>'+
     '<button class="btn primary block" id="sg-sign" disabled>'+icon('edit')+'Assinar documento</button><div class="detail" id="sg-hint" style="margin-top:10px">Role o documento até o fim para liberar a assinatura.</div>'
    :st==='assinado'?'<div class="banner ok" style="margin-top:12px">'+icon('check')+'<span>Assinado em '+esc(dth(sigOf(env).Created))+'</span></div><button class="btn block" id="sg-comp">Ver comprovante</button>'
-   :'<div class="banner info" style="margin-top:12px"><span>'+(st==='cancelado'?'Este envio foi cancelado.':venc&&own?'O prazo para assinar este documento terminou em '+esc(dia(env.PRAZO))+'. Peça um novo envio a quem mandou o documento.':'Aguardando a assinatura de '+esc(env.PESSOA||env.EMAIL)+'.')+'</span></div>')+
+   :'<div class="banner info" style="margin-top:12px"><span>'+(st==='cancelado'?'Este envio foi cancelado.':sr?(own?TXT_CONF:'O fluxo marcou este envio como assinado, mas o registro da assinatura não foi encontrado. Fale com a TI.'):venc&&own?'O prazo para assinar este documento terminou em '+esc(dia(env.PRAZO))+'. Peça um novo envio a quem mandou o documento.':'Aguardando a assinatura de '+esc(env.PESSOA||env.EMAIL)+'.')+'</span></div>')+
   '</div></aside></div>'+foot();
  $('#sg-back').onclick=()=>{S.view=own?(st==='assinado'?'done':'pend'):'acomp';S.envId=null;draw();};
  const cb=$('#sg-comp');if(cb)cb.onclick=()=>comprovante(env);
@@ -366,6 +373,7 @@ async function assinar(env,d,decl){
     if(!fresh||encerrado(fresh)||!isMine(fresh)||low(fresh.HASH)!==low(env.HASH)){toast('Este envio não está mais disponível para assinatura.','err');return false;}
     const ja=await items(LS(env),'$filter='+encodeURIComponent('ENVELOPE eq '+q(String(env.Id))),env._ext);
     if(ja.some(s=>sigValida(s,fresh))){return true;}
+    if(env._ext&&fresh.STATUS==='Assinado'){toast('Este documento já consta como assinado. O registro da assinatura está em conferência.','warn');return 'conf';}
     const reg={CODIGO_VERIFICACAO:code('PS'),ENVELOPE:String(env.Id),DOC:env.DOC,REVISAO:String(env.REVISAO||''),HASH:env.HASH,NOME:env._ext?(env.PESSOA||DB.me.name):DB.me.name,EMAIL:DB.me.email,METODO:env._ext?metodoExt():'Conta Microsoft 365',DECLARACAO:decl,DISPOSITIVO:navigator.userAgent.slice(0,255)};
     if(env._ext)await addSigExt(env,reg);else await addItem(CFG.lists.sig,reg);
     return 'novo';
@@ -374,6 +382,7 @@ async function assinar(env,d,decl){
  if(!r)return;
  await refresh();const e2=envBy(env._k);
  if(e2&&sigOf(e2)){S.view='done';S.envId=null;draw();toast('Documento assinado.');comprovante(e2);if(r==='novo'&&(e2._ext||param('COPIA_POR_EMAIL')))guardarCopia(e2);}
+ else if(r==='conf'){S.view='pend';S.envId=null;draw();}
  else if(r==='check')toast('A assinatura não foi registrada. Tente novamente.','err');
  else if(r==='novo'&&e2&&fechadoExt(e2)){S.view='pend';S.envId=null;draw();toast('Este envio foi encerrado enquanto você assinava. Fale com quem enviou o documento.','warn');}
 }
@@ -401,6 +410,7 @@ const NOTA_COMP='Assinatura eletrônica realizada com autenticação pela conta 
 const NOTA_EXT='Assinatura eletrônica de pessoa de fora da Polystell, identificada pelo e-mail e autenticada pelo Microsoft Entra ID da Polystell, com código de uso único enviado a esse e-mail ou com a conta Microsoft da própria pessoa. A autoria, a data e a hora são registradas pelo SharePoint da Polystell. O código de integridade identifica exatamente o arquivo que foi lido e assinado.';
 const notaComp=env=>env&&env._ext?NOTA_EXT:NOTA_COMP;
 function baixar(bytes,nome){const u=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})),a=document.createElement('a');a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);}
+const semAcento=t=>String(t==null?'':t).normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const nomeArq=(env,d,suf)=>(d.codigo||env.DOC).replace(/[^A-Za-z0-9_-]/g,'_')+'_R'+String(env.REVISAO||'').replace(/[^A-Za-z0-9]/g,'')+(suf||'')+'.pdf';
 async function originalConferido(env){const buf=await download(env.ARQUIVO,env._ext);if(await sha256(buf)!==low(env.HASH))throw new Error('O arquivo guardado não confere com o que foi assinado. Avise a TI.');return buf;}
 let pdfLibReady=null;
@@ -437,7 +447,7 @@ async function pdfAssinado(env){
  cabe(40);y-=6;pg.drawLine({start:{x:56,y},end:{x:539,y},thickness:.7,color:rgb(.84,.85,.88)});y-=18;
  quebra(notaComp(env)+' Este arquivo é uma cópia do documento original com a marca da assinatura em cada página; o original, identificado pelo código de integridade acima, permanece guardado no PolySign.',f,8.5,483).forEach(ln=>{cabe(12.5);pg.drawText(ln,{x:56,y,size:8.5,font:f,color:cinza});y-=12.5;});
  pdf.setTitle(lat(d.nome+' — assinado por '+(s.NOME||env.PESSOA)));pdf.setSubject(lat('PolySign '+s.CODIGO_VERIFICACAO));pdf.setProducer('PolySign');
- return {bytes:await pdf.save(),nome:nomeArq(env,d,'_assinado_'+lat(s.NOME||env.PESSOA).trim().replace(/[^A-Za-z0-9]+/g,'_'))};
+ return {bytes:await pdf.save(),nome:nomeArq(env,d,'_assinado_'+semAcento(s.NOME||env.PESSOA).trim().replace(/[^A-Za-z0-9]+/g,'_').replace(/^_+|_+$/g,''))};
 }
 function comprovante(env){
  const s=sigOf(env);if(!s)return;const d=snap(env),rows=compRows(env);
@@ -1019,7 +1029,9 @@ function tDiag(el){
   /* cenário externo: só entra no diagnóstico com o parâmetro ligado */
   if(xOn){
    try{const j=await api('/_api/web?$select=Title',{ext:true});add(true,'Site externo',CFG.ext.path+(j&&j.Title?' · '+j.Title:''));}catch(e){add(false,'Site externo',CFG.ext.path+' · '+e.message);}
-   for(const l of Object.values(X)){try{const j=await api(L(l)+'?$select=Title,ItemCount',{ext:true});add(true,'Lista externa '+l,(j&&j.ItemCount!=null?j.ItemCount+' itens':'acessível'));}catch(e){add(false,'Lista externa '+l,e.message);}}
+   for(const l of Object.values(X)){try{const j=await api(L(l)+'?$select=Title,ItemCount,EnableVersioning',{ext:true});add(true,'Lista externa '+l,(j&&j.ItemCount!=null?j.ItemCount+' itens':'acessível'));
+     if(l===X.env){const v=!!(j&&j.EnableVersioning);add(v,'Histórico de versões de '+l,v?'ligado. O fluxo “Assinatura externa” usa esse histórico para saber a hora do cancelamento':'desligado. O fluxo “Assinatura externa” depende dele para saber a hora do cancelamento. Ligue em Configurações da lista › Configurações de controle de versão');}
+    }catch(e){add(false,'Lista externa '+l,e.message);}}
    try{await api('/_api/web/GetFolderByServerRelativeUrl('+q(CFG.ext.path+'/'+CFG.ext.lib)+')?$select=Name',{ext:true});add(true,'Biblioteca externa '+CFG.ext.lib,'acessível');}catch(e){add(false,'Biblioteca externa '+CFG.ext.lib,e.message);}
    const XC={[X.env]:['CODIGO_ENVIO','DOC','REVISAO','ARQUIVO','HASH','AREA','PESSOA','EMAIL','EMPRESA','WHATSAPP','PRAZO','STATUS','NOME_DOC','CODIGO_DOC','TIPO_DOC','DECLARACAO','LIBERACAO'],
     [X.sig]:['CODIGO_VERIFICACAO','ENVELOPE','DOC','REVISAO','HASH','NOME','EMAIL','METODO','DECLARACAO','DISPOSITIVO'],[X.cont]:['NOME','EMAIL','EMPRESA','WHATSAPP','AREA']};
@@ -1046,6 +1058,8 @@ async function start(){
   if(!cu||cu.Id==null)throw new Error('Não foi possível identificar a sua conta no SharePoint.');DB.me.id=Number(cu.Id);
   await loadAll();
   UI=PS.mount({app:'PolySign',nav:buildNav(),current:S.view,onNav,account:acct});
+  /* convidado não tem acesso ao hub: os atalhos do core para “Todos os aplicativos” ficam ocultos (menu, trilha e menu da conta) */
+  if(DB.ext)document.querySelectorAll('.ps-back,#ps-um a,.ps-crumb a.hide-sm,.ps-crumb a.hide-sm+span.hide-sm').forEach(x=>{x.style.display='none';});
   PS.auth.ready();
   UI.setSync('ok','Atualizado às '+PS.fmt.hm(new Date()));
   window.addEventListener('ps:session',()=>refresh());
